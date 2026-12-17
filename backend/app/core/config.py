@@ -12,14 +12,14 @@ class Settings(BaseSettings):
     """Core application settings with strict validation."""
 
     # Application Information
-    APP_NAME: str = "IT22301 DSA Intelligent Tutoring System"
+    APP_NAME: str = "Web and Mobile Application Development Intelligent Tutoring System"
     APP_ENV: str = "development"
     DEBUG: bool = True
     HOST: str = "0.0.0.0"
     PORT: int = 8000
 
     # Database Configuration (Supports SQLite and PostgreSQL)
-    DATABASE_URL: str = "sqlite:///./dsa_tutor.db"
+    DATABASE_URL: str = "sqlite:///./web_mobile_tutor.db"
 
     # CORS Security Configuration
     CORS_ORIGINS: Union[str, List[str]] = "http://localhost:5173,http://127.0.0.1:5173"
@@ -31,11 +31,14 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-1.5-flash"
 
-    # External Integration: Judge0 CE (Java Code Execution)
-    JUDGE0_API_URL: str = "http://localhost:2358"
-    JUDGE0_API_KEY: str = ""
-    JUDGE0_API_HOST: str = ""
-    JUDGE0_TIMEOUT_SECONDS: float = 10.0
+    # Local Integration: Ollama (ML Tutor Companion)
+    OLLAMA_BASE_URL: str = "http://localhost:11434"
+    OLLAMA_MODEL: str = "llama3.2"
+
+    # External Integration: Optional Isolated Web/JS Runner
+    WEB_RUNNER_URL: str = ""
+    WEB_RUNNER_API_KEY: str = ""
+    WEB_RUNNER_TIMEOUT_SECONDS: float = 10.0
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -59,4 +62,3 @@ class Settings(BaseSettings):
 
 # Global application settings instance
 settings = Settings()
-

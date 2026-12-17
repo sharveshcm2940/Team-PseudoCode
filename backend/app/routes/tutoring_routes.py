@@ -1,39 +1,40 @@
 """
-Adaptive Tutoring and AI Scaffolding Routes.
-Integrates the Gemini AI Tutoring infrastructure with progressive scaffolding and misconception diagnosis.
+Adaptive Tutoring and AI Scaffolding Routes (Web and Mobile Application Development).
+Integrates the Gemini AI Tutoring infrastructure with progressive scaffolding and
+Web/Mobile misconception diagnosis backed by `ml_models`.
 """
 
-from typing import Optional, Dict, Any
+from typing import Any, Dict
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.ai_tutor import (
+    ConceptSimplificationRequest,
+    ErrorExplanationRequest,
+    HintRequest,
+    PracticeQuestionRequest,
+    PracticeQuestionResponse,
+    TutorResponse,
+    tutor_orchestrator,
+)
+from app.content.web_misconceptions import get_default_web_rules
 from app.core.database import get_db
+from app.intelligence.misconception_engine import MisconceptionEngine
+from app.intelligence.scaffolding import ProgressiveScaffoldingEngine
 from app.models.activity import Activity
 from app.models.intervention import Intervention
 from app.schemas.intelligence import (
-    ScaffoldingRequest,
-    ScaffoldingHintResponse,
     DiagnosisRequest,
     DiagnosisResponse,
     MisconceptionItem,
+    ScaffoldingHintResponse,
+    ScaffoldingRequest,
 )
-from app.ai_tutor import (
-    tutor_orchestrator,
-    HintRequest,
-    ErrorExplanationRequest,
-    ConceptSimplificationRequest,
-    PracticeQuestionRequest,
-    TutorResponse,
-    PracticeQuestionResponse,
-)
-from app.intelligence.scaffolding import ProgressiveScaffoldingEngine
-from app.intelligence.misconception_engine import MisconceptionEngine
-from app.content.dsa_misconceptions import get_default_dsa_rules
-from app.utilities.response import ApiResponse, success_response
 from app.utilities.exceptions import ResourceNotFoundException
+from app.utilities.response import ApiResponse, success_response
 
 router = APIRouter()
-diagnostic_engine = MisconceptionEngine(rules=get_default_dsa_rules())
+diagnostic_engine = MisconceptionEngine(rules=get_default_web_rules())
 
 
 # ==========================================
@@ -56,7 +57,7 @@ async def request_socratic_hint(
 ):
     """
     Generates a single actionable hint aligned with the student's scaffold level (L1-L5).
-    Falls back to deterministic scaffolding if Gemini API is unconfigured or unreachable.
+    Falls back to deterministic Web/Mobile scaffolding if Gemini API is unconfigured or unreachable.
     """
     response = await tutor_orchestrator.provide_scaffolded_hint(request=payload, db=db)
     return success_response(
@@ -68,14 +69,12 @@ async def request_socratic_hint(
 # ==========================================
 # 3. Code Error Explanation Interface
 # ==========================================
-@router.post("/explain-error", response_model=ApiResponse[TutorResponse], summary="Explain code compiler/runtime error")
+@router.post("/explain-error", response_model=ApiResponse[TutorResponse], summary="Explain Web/Mobile code or validator error")
 async def explain_code_error(
     payload: ErrorExplanationRequest,
     db: Session = Depends(get_db),
 ):
-    """
-    Explains verified execution errors and exceptions without inventing hallucinations.
-    """
+    """Explains verified validation/runtime errors without inventing hallucinations."""
     response = await tutor_orchestrator.explain_code_error(request=payload, db=db)
     return success_response(
         data=response,
@@ -86,15 +85,13 @@ async def explain_code_error(
 # ==========================================
 # 4. Concept Simplification Interface
 # ==========================================
-@router.post("/simplify-concept", response_model=ApiResponse[TutorResponse], summary="Simplify DSA concept with analogy")
-async def simplify_dsa_concept(
+@router.post("/simplify-concept", response_model=ApiResponse[TutorResponse], summary="Simplify Web & Mobile concept with analogy")
+async def simplify_web_concept(
     payload: ConceptSimplificationRequest,
     db: Session = Depends(get_db),
 ):
-    """
-    Simplifies an abstract DSA concept using real-world analogies and minimal Java idioms.
-    """
-    response = await tutor_orchestrator.simplify_dsa_concept(request=payload, db=db)
+    """Simplifies a Web/Mobile development concept using real-world analogies and minimal HTML/CSS/JS examples."""
+    response = await tutor_orchestrator.simplify_concept(request=payload, db=db)
     return success_response(
         data=response,
         message=f"Concept '{payload.concept_name}' simplified",
@@ -109,9 +106,7 @@ async def generate_targeted_practice(
     payload: PracticeQuestionRequest,
     db: Session = Depends(get_db),
 ):
-    """
-    Generates structured formative questions targeting student's diagnosed cognitive slips.
-    """
+    """Generates structured formative Web & Mobile questions targeting student gaps."""
     response = await tutor_orchestrator.generate_targeted_practice(request=payload, db=db)
     return success_response(
         data=response,
@@ -122,14 +117,12 @@ async def generate_targeted_practice(
 # ==========================================
 # 6. Legacy Scaffolding Route (Backwards Compatibility)
 # ==========================================
-@router.post("/scaffold", response_model=ApiResponse[ScaffoldingHintResponse], summary="Request progressive scaffolding hint (Legacy)")
+@router.post("/scaffold", response_model=ApiResponse[ScaffoldingHintResponse], summary="Request progressive scaffolding hint")
 async def get_scaffolding_hint(
     payload: ScaffoldingRequest,
     db: Session = Depends(get_db),
 ):
-    """
-    Legacy endpoint for progressive hints (Tiers 1-4).
-    """
+    """Backwards-compatible endpoint for progressive hints (Tiers 1-4)."""
     activity_obj = db.query(Activity).filter(Activity.id == payload.problem_id).first()
     if not activity_obj:
         raise ResourceNotFoundException("Activity", payload.problem_id)
@@ -137,10 +130,18 @@ async def get_scaffolding_hint(
     tier = payload.requested_level or 1
 
     fallback_templates = {
-        "tier_1": f"Reflect on the invariants of {activity_obj.title}. Have you guarded for null or empty edge conditions?",
-        "tier_2": "Algorithmic logic: 1. Initialize sentinels. 2. Loop until pointer boundary is reached. 3. Return updated head/state.",
-        "tier_3": "State Trace: For input [1, 2, 3], at step 1: current=1, next=2. After reversal: 1.next=null, prev=1.",
-        "tier_4": "Skeleton check:\n```java\nListNode next = current.next;\ncurrent.next = prev;\nprev = current;\ncurrent = next;\n```",
+        "tier_1": f"Reflect on the core web concepts behind {activity_obj.title}. Are your HTML elements, CSS layout properties, or DOM selectors aligned?",
+        "tier_2": "Implementation blueprint: 1. Verify HTML semantics and labels/names. 2. Select DOM nodes safely. 3. Handle events with preventDefault() and update textContent.",
+        "tier_3": "State Trace: On form submit, call event.preventDefault(), trim input.value, check validity, and set errorEl.textContent on failure.",
+        "tier_4": (
+            "Skeleton check:\n"
+            "```javascript\n"
+            "form.addEventListener('submit', (event) => {\n"
+            "  event.preventDefault();\n"
+            "  // TODO: validate and update status.textContent\n"
+            "});\n"
+            "```"
+        ),
     }
 
     hint_data = await ProgressiveScaffoldingEngine.get_scaffolding_hint(
@@ -156,7 +157,7 @@ async def get_scaffolding_hint(
         student_id=payload.learner_id,
         topic_id=activity_obj.topic_id,
         activity_id=activity_obj.id,
-        intervention_type=hint_data["pedagogical_strategy"],
+        intervention_type=hint_data["pedagogical_strategy"][:60],
         scaffolding_tier=hint_data["level"],
         trigger_reason="Student Requested Scaffold",
         hint_content=hint_data["hint_text"],
@@ -174,15 +175,13 @@ async def get_scaffolding_hint(
 # ==========================================
 # 7. Cognitive Misconception Diagnosis Route
 # ==========================================
-@router.post("/diagnose", response_model=ApiResponse[DiagnosisResponse], summary="Diagnose code misconceptions")
+@router.post("/diagnose", response_model=ApiResponse[DiagnosisResponse], summary="Diagnose Web & Mobile code patterns")
 def diagnose_code(payload: DiagnosisRequest):
-    """
-    Evaluates student code and errors against IT22301 misconception rule catalog.
-    """
+    """Evaluates student code and validator/runtime errors against the Web & Mobile diagnostic rule catalog."""
     diagnosed = diagnostic_engine.diagnose(
         code=payload.code,
         compiler_error=payload.compiler_error or "",
-        runtime_error="",
+        runtime_error=payload.failing_test_input or "",
     )
 
     items = [
@@ -206,5 +205,5 @@ def diagnose_code(payload: DiagnosisRequest):
             detected_count=len(items),
             recommended_scaffolding_tier=tier_rec,
         ),
-        message=f"Diagnosed {len(items)} misconception(s)",
+        message=f"Diagnosed {len(items)} Web/Mobile issue(s)",
     )

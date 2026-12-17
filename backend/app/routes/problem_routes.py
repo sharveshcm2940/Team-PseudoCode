@@ -1,5 +1,5 @@
 """
-Activity and Problem Workspace routes.
+Activity and Problem Workspace routes for Web and Mobile Application Development.
 """
 
 import json
@@ -10,26 +10,39 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models.activity import Activity
 from app.models.topic import Topic
-from app.schemas.problem import ProblemSummary, ProblemDetail, TestCaseItem
-from app.utilities.response import ApiResponse, success_response
+from app.schemas.problem import ProblemDetail, ProblemSummary, TestCaseItem
 from app.utilities.exceptions import ResourceNotFoundException
+from app.utilities.response import ApiResponse, success_response
 
 router = APIRouter()
 
 
-@router.get("", response_model=ApiResponse[List[ProblemSummary]], summary="List activities/problems")
+def _infer_activity_language(activity_obj: Activity, topic_code: Optional[str]) -> str:
+    template = (activity_obj.starter_template or "").lower()
+    if "language: css" in template or (topic_code and topic_code.startswith("css_")):
+        return "css"
+    if "language: javascript" in template or (
+        topic_code and topic_code in ("js_variables_functions", "js_control_flow_arrays", "dom_manipulation", "event_handling", "form_validation", "async_js_rest_apis", "browser_apis")
+    ):
+        return "javascript"
+    if topic_code == "databases_sql":
+        return "sql"
+    return "html"
+
+
+@router.get("", response_model=ApiResponse[List[ProblemSummary]], summary="List Web & Mobile activities/problems")
 def list_problems(
     concept_id: Optional[int] = Query(default=None, description="Filter by topic ID"),
     db: Session = Depends(get_db),
 ):
-    """Returns active coding activities, optionally filtered by topic ID."""
+    """Returns active Web & Mobile learning activities, optionally filtered by topic ID."""
     query = db.query(Activity).filter(Activity.is_active == True)
     if concept_id:
         query = query.filter(Activity.topic_id == concept_id)
 
     activities = query.all()
     topic_ids = [a.topic_id for a in activities]
-    topics = {t.id: t.code for t in db.query(Topic).filter(Topic.id.in_(topic_ids)).all()}
+    topics = {t.id: t.code for t in db.query(Topic).filter(Topic.id.in_(topic_ids)).all()} if topic_ids else {}
 
     summaries = [
         ProblemSummary(
@@ -47,12 +60,16 @@ def list_problems(
     return success_response(data=summaries, message=f"Retrieved {len(summaries)} activities")
 
 
-@router.get("/{problem_id}", response_model=ApiResponse[ProblemDetail], summary="Get problem workspace details")
+@router.get("/{problem_id}", response_model=ApiResponse[ProblemDetail], summary="Get activity workspace details")
 def get_problem_detail(problem_id: int, db: Session = Depends(get_db)):
-    """Retrieves full activity details including Java starter template and visible test cases."""
+    """Retrieves full activity details including starter template and visible checks."""
     activity_obj = db.query(Activity).filter(Activity.id == problem_id, Activity.is_active == True).first()
     if not activity_obj:
         raise ResourceNotFoundException("Activity", problem_id)
+
+    topic_code = activity_obj.topic.code if activity_obj.topic else None
+    language = _infer_activity_language(activity_obj, topic_code)
+    starter = activity_obj.starter_template or ""
 
     raw_test_cases = json.loads(activity_obj.test_cases_json or "[]")
     public_cases = [
@@ -70,11 +87,14 @@ def get_problem_detail(problem_id: int, db: Session = Depends(get_db)):
     detail = ProblemDetail(
         id=activity_obj.id,
         concept_id=activity_obj.topic_id,
+        concept_code=topic_code,
         title=activity_obj.title,
         slug=activity_obj.slug,
         difficulty=activity_obj.difficulty,
+        language=language,
         description_md=activity_obj.description_md,
-        starter_code_java=activity_obj.starter_template or "",
+        starter_code=starter,
+        starter_code_java=starter,
         sample_test_cases=public_cases,
         is_active=activity_obj.is_active,
     )

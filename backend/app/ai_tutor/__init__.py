@@ -1,6 +1,6 @@
 """
-AI Tutoring Subsystem for IT22301 Data Structures & Algorithms.
-Decoupled, Socratic, execution-grounded tutoring using Google Gemini API.
+AI Tutoring Subsystem for Web and Mobile Application Development.
+Decoupled, Socratic, evidence-grounded tutoring using Google Gemini API with deterministic fallbacks.
 """
 
 from app.ai_tutor.schemas import (

@@ -1,5 +1,5 @@
 """
-Curriculum and Concept/Topic routes for IT22301.
+Curriculum and Concept/Topic routes for Web and Mobile Application Development.
 """
 
 from typing import List
@@ -18,7 +18,7 @@ from app.utilities.response import ApiResponse, success_response
 router = APIRouter()
 
 
-@router.get("", response_model=ApiResponse[List[ConceptWithProblemCount]], summary="List all IT22301 topics")
+@router.get("", response_model=ApiResponse[List[ConceptWithProblemCount]], summary="List all Web & Mobile curriculum concepts")
 def get_topics(
     learner_id: int = Query(default=1, description="Student ID to overlay current mastery status"),
     db: Session = Depends(get_db),
@@ -48,10 +48,12 @@ def get_topics(
         result.append(
             ConceptWithProblemCount(
                 id=t.id,
+                unit_id=t.unit_id,
                 code=t.code,
                 name=t.name,
                 category=unit_name,
                 description=t.description,
+                difficulty_level=t.difficulty_level,
                 order_index=t.order_index,
                 problem_count=activity_counts.get(t.id, 0),
                 current_mastery_p=k_states.get(t.id, 0.20),

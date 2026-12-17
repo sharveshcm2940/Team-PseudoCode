@@ -1,44 +1,38 @@
 """
-Comprehensive Test Suite for AI Tutoring Infrastructure (IT22301 DSA).
+Comprehensive Test Suite for Web and Mobile Application Development AI Tutoring Infrastructure.
 Validates Gemini client resilience, context retrieval, learner-state integration,
 prompt templates, teaching guardrails, deterministic fallbacks, and API endpoints.
 """
 
+from unittest.mock import AsyncMock
 import pytest
-from fastapi.testclient import TestClient
-from unittest.mock import AsyncMock, patch
 
-from app.main import app
-from app.ai_tutor.schemas import TutorContext, CodeExecutionEvidence, HintRequest, ErrorExplanationRequest, ConceptSimplificationRequest, PracticeQuestionRequest
-from app.ai_tutor.gemini_client import GeminiClient
 from app.ai_tutor.context_retriever import ContextRetriever
+from app.ai_tutor.gemini_client import GeminiClient
 from app.ai_tutor.learner_state_bridge import LearnerStateBridge
+from app.ai_tutor.orchestrator import TutorOrchestrator
 from app.ai_tutor.prompt_templates import (
-    SYSTEM_TEACHING_INSTRUCTION,
-    build_hint_prompt,
-    build_error_explanation_prompt,
     build_concept_simplification_prompt,
+    build_error_explanation_prompt,
+    build_hint_prompt,
     build_practice_question_prompt,
 )
 from app.ai_tutor.response_validator import ResponseValidator
-from app.ai_tutor.orchestrator import TutorOrchestrator
+from app.ai_tutor.schemas import (
+    CodeExecutionEvidence,
+    ErrorExplanationRequest,
+    HintRequest,
+    TutorContext,
+)
 
 
-client = TestClient(app)
-
-
-# ==========================================
-# 1. Gemini Client Tests
-# ==========================================
 def test_gemini_client_unconfigured_state():
-    """Client handles empty API key gracefully without raising unexpected exceptions."""
     unconfigured_client = GeminiClient(api_key="")
     assert not unconfigured_client.is_configured
 
 
 @pytest.mark.asyncio
 async def test_gemini_client_health_check_when_unconfigured():
-    """Health check reports unconfigured status when API key is missing."""
     unconfigured_client = GeminiClient(api_key="")
     health = await unconfigured_client.check_health()
     assert health["status"] == "unconfigured"
@@ -48,59 +42,49 @@ async def test_gemini_client_health_check_when_unconfigured():
 
 @pytest.mark.asyncio
 async def test_gemini_client_generate_content_when_unconfigured():
-    """generate_content returns unconfigured flag when API key is missing."""
     unconfigured_client = GeminiClient(api_key="")
-    result = await unconfigured_client.generate_content("Explain stacks")
+    result = await unconfigured_client.generate_content("Explain CSS Flexbox")
     assert not result["success"]
     assert result["is_unconfigured"]
     assert "Gemini API key is not configured" in result["error"]
 
 
-# ==========================================
-# 2. Context Retrieval & Learner-State Tests
-# ==========================================
 def test_context_retriever_builds_complete_context():
-    """ContextRetriever gathers all required context variables."""
     retriever = ContextRetriever()
     evidence = CodeExecutionEvidence(
         has_evidence=True,
-        status="Runtime Error",
-        stderr="java.util.EmptyStackException at Stack.pop(Stack.java:14)",
+        status="Validation Error",
+        stderr="Missing form label: input control has no associated <label for='...'>.",
     )
     ctx = retriever.build_context(
         student_id=101,
         scaffold_level=2,
-        current_code="class MyStack { int pop() { return s.pop(); } }",
+        current_code="<form><input id='email'></form>",
         execution_evidence=evidence,
     )
 
     assert ctx.student_id == 101
-    assert "IT22301" in ctx.subject
-    assert ctx.topic == "Stacks"
+    assert ctx.subject == "Web and Mobile Application Development"
+    assert ctx.topic == "HTML Forms"
     assert ctx.scaffold_level == 2
     assert ctx.execution_evidence.has_evidence
-    assert "EmptyStackException" in ctx.execution_evidence.stderr
-    assert len(ctx.estimated_mastery) > 0
+    assert "Missing form label" in ctx.execution_evidence.stderr
+    assert "html_forms" in ctx.estimated_mastery
 
 
 def test_learner_state_bridge_proficiency_categorization():
-    """Proficiency levels are mapped correctly from BKT mastery probabilities."""
     assert LearnerStateBridge._calculate_proficiency_label(0.90) == "Mastered"
     assert LearnerStateBridge._calculate_proficiency_label(0.70) == "Competent"
     assert LearnerStateBridge._calculate_proficiency_label(0.50) == "Developing"
     assert LearnerStateBridge._calculate_proficiency_label(0.25) == "Novice"
 
 
-# ==========================================
-# 3. Prompt Template Guardrails
-# ==========================================
-def test_prompt_templates_embed_pedagogical_rules():
-    """Prompt templates include critical teaching rules."""
+def test_prompt_templates_embed_web_pedagogical_rules():
     ctx = TutorContext(
         student_id=1,
-        topic="Stacks",
+        topic="Event Handling",
         scaffold_level=1,
-        current_code="int pop() { return array[top--]; }",
+        current_code="form.addEventListener('submit', () => {});",
     )
 
     hint_prompt = build_hint_prompt(ctx)
@@ -110,70 +94,77 @@ def test_prompt_templates_embed_pedagogical_rules():
 
     error_prompt = build_error_explanation_prompt(
         context=ctx,
-        compiler_error="';' expected at line 14",
+        compiler_error="Page reloaded on form submit; missing event.preventDefault()",
     )
     assert "ACTUAL VERIFIED ERROR EVIDENCE" in error_prompt
-    assert "';' expected at line 14" in error_prompt
-    assert "Do NOT rewrite the student's entire method" in error_prompt
+    assert "preventDefault()" in error_prompt
+    assert "Do NOT rewrite the student's entire implementation" in error_prompt
 
     concept_prompt = build_concept_simplification_prompt(
         context=ctx,
-        concept_name="Monotonic Stack",
+        concept_name="Event Bubbling",
     )
-    assert "Monotonic Stack" in concept_prompt
-    assert "Java code snippet" in concept_prompt
+    assert "Event Bubbling" in concept_prompt
+    assert "HTML, CSS, or JavaScript" in concept_prompt
 
     practice_prompt = build_practice_question_prompt(
         context=ctx,
-        target_concept="stack_underflow",
+        target_concept="event_handling",
         difficulty="Intermediate",
     )
     assert "strict JSON" in practice_prompt
-    assert "stack_underflow" in practice_prompt
+    assert "event_handling" in practice_prompt
 
 
-# ==========================================
-# 4. Response Validator & Guardrails
-# ==========================================
-def test_response_validator_sanitizes_complete_solution_on_scaffold_below_5():
-    """Prevents premature full solution dumps on lower scaffolding levels."""
-    leaked_solution = (
-        "Here is what you need to do:\n"
-        "public class StackSolution { public int pop() { return 42; } }\n"
-        "Try understanding this."
+def test_response_validator_sanitizes_complete_html_on_scaffold_below_5():
+    leaked_lines = "\n".join(
+        [
+            "Here is the full document:",
+            "<!DOCTYPE html>",
+            "<html>",
+            "<head><title>Form</title></head>",
+            "<body>",
+            "<form>",
+            "<label for='email'>Email</label>",
+            "<input id='email' name='email'>",
+            "<button>Submit</button>",
+            "</form>",
+            "</body>",
+            "</html>",
+            "Try this.",
+        ]
     )
     response = ResponseValidator.validate_and_format_hint(
-        llm_text=leaked_solution,
+        llm_text=leaked_lines,
         scaffold_level=2,
         pedagogical_strategy="Targeted Hint",
     )
     assert response.success
-    assert "public class StackSolution" not in response.content
-    assert "[Complete class omitted" in response.content
+    assert "<!DOCTYPE html>" not in response.content
+    assert "Complete HTML solution omitted" in response.content
     assert response.actionable_next_step is not None
 
 
 def test_response_validator_practice_question_json_parsing():
-    """Cleans markdown JSON fences and validates practice question schema."""
     markdown_json = """```json
     [
       {
-        "question_id": "PQ-TEST-01",
-        "prompt": "What happens when an empty stack is popped?",
+        "question_id": "PQ-WEB-01",
+        "prompt": "What does event.preventDefault() prevent inside a form submit listener?",
         "options": [
-          {"id": "A", "text": "Returns 0"},
-          {"id": "B", "text": "Throws EmptyStackException"}
+          {"id": "A", "text": "DOM rendering"},
+          {"id": "B", "text": "Default browser form submission and page reload"}
         ],
         "correct_option_id": "B",
-        "explanation": "Calling pop() without checking isEmpty() throws EmptyStackException.",
-        "target_skill": "stack_underflow",
+        "explanation": "preventDefault() stops the browser's default submit navigation.",
+        "target_skill": "event_handling",
         "difficulty": "Beginner"
       }
     ]
     ```"""
     parsed = ResponseValidator.validate_and_format_practice_questions(
         llm_text=markdown_json,
-        target_concept="stack_underflow",
+        target_concept="event_handling",
     )
     assert parsed.success
     assert not parsed.is_fallback
@@ -181,47 +172,37 @@ def test_response_validator_practice_question_json_parsing():
     assert parsed.questions[0].correct_option_id == "B"
 
 
-# ==========================================
-# 5. Deterministic Fallbacks (Zero Downtime)
-# ==========================================
 def test_fallback_hint_generation():
-    """Provides high-quality deterministic scaffolding when Gemini is unavailable."""
     fallback = ResponseValidator.get_fallback_hint(scaffold_level=1)
     assert fallback.is_fallback
-    assert "LIFO" in fallback.content or "reflect" in fallback.content.lower()
+    assert "HTML" in fallback.content or "CSS" in fallback.content
     assert fallback.actionable_next_step is not None
 
 
 def test_fallback_error_explanation():
-    """Provides deterministic error diagnosis when Gemini is unavailable."""
     fallback = ResponseValidator.get_fallback_error_explanation(
-        runtime_error="EmptyStackException"
+        runtime_error="Cannot read properties of null (reading 'textContent')"
     )
     assert fallback.is_fallback
-    assert "isEmpty()" in fallback.content
+    assert "selector" in fallback.content.lower()
     assert fallback.actionable_next_step is not None
 
 
 def test_fallback_practice_questions():
-    """Provides deterministic practice questions when Gemini is unavailable."""
-    fallback = ResponseValidator.get_fallback_practice_questions(target_concept="Stacks")
+    fallback = ResponseValidator.get_fallback_practice_questions(target_concept="css_flexbox")
     assert fallback.is_fallback
     assert len(fallback.questions) >= 1
     assert fallback.questions[0].options[0].id == "A"
 
 
-# ==========================================
-# 6. Tutor Orchestration Service
-# ==========================================
 @pytest.mark.asyncio
 async def test_orchestrator_scaffolded_hint_fallback():
-    """Orchestrator generates hint using fallback engine when Gemini is unconfigured."""
     unconfigured_client = GeminiClient(api_key="")
     orchestrator = TutorOrchestrator(client=unconfigured_client)
     req = HintRequest(
         student_id=1,
         scaffold_level=1,
-        current_code="class Stack { }",
+        current_code="<form><input></form>",
     )
     response = await orchestrator.provide_scaffolded_hint(request=req, db=None)
     assert response.success
@@ -232,34 +213,31 @@ async def test_orchestrator_scaffolded_hint_fallback():
 
 @pytest.mark.asyncio
 async def test_orchestrator_explain_error_with_mock_llm():
-    """Orchestrator coordinates error explanation with mocked LLM response."""
     mock_client = GeminiClient(api_key="mock_key")
-    mock_client.generate_content = AsyncMock(return_value={
-        "success": True,
-        "text": "The error occurs because you popped without checking isEmpty(). Try adding a guard check.",
-        "raw_response": {},
-        "error": None,
-        "is_unconfigured": False,
-    })
+    mock_client.generate_content = AsyncMock(
+        return_value={
+            "success": True,
+            "text": "The selector `#email` returned null because `getElementById` expects `'email'` without `#`.",
+            "raw_response": {},
+            "error": None,
+            "is_unconfigured": False,
+        }
+    )
 
     orchestrator = TutorOrchestrator(client=mock_client)
     req = ErrorExplanationRequest(
         student_id=1,
-        code="int x = s.pop();",
-        runtime_error="EmptyStackException at line 1",
+        code="document.getElementById('#email').textContent = 'Hi';",
+        runtime_error="TypeError: Cannot set properties of null",
     )
     response = await orchestrator.explain_code_error(request=req, db=None)
     assert response.success
     assert not response.is_fallback
-    assert "isEmpty()" in response.content
+    assert "getElementById" in response.content
     assert response.actionable_next_step is not None
 
 
-# ==========================================
-# 7. FastAPI Route Endpoints
-# ==========================================
-def test_api_tutoring_health_endpoint():
-    """Verifies GET /api/v1/tutoring/health returns operational status."""
+def test_api_tutoring_health_endpoint(client):
     res = client.get("/api/v1/tutoring/health")
     assert res.status_code == 200
     data = res.json()
@@ -267,12 +245,11 @@ def test_api_tutoring_health_endpoint():
     assert "orchestrator_status" in data["data"]
 
 
-def test_api_tutoring_hint_endpoint():
-    """Verifies POST /api/v1/tutoring/hint produces a scaffolded hint."""
+def test_api_tutoring_hint_endpoint(client):
     payload = {
         "student_id": 1,
         "scaffold_level": 1,
-        "current_code": "public class Solution { }",
+        "current_code": "<form><input type='email'></form>",
     }
     res = client.post("/api/v1/tutoring/hint", json=payload)
     assert res.status_code == 200
@@ -283,12 +260,11 @@ def test_api_tutoring_hint_endpoint():
     assert "actionable_next_step" in data["data"]
 
 
-def test_api_tutoring_explain_error_endpoint():
-    """Verifies POST /api/v1/tutoring/explain-error explains runtime exception."""
+def test_api_tutoring_explain_error_endpoint(client):
     payload = {
         "student_id": 1,
-        "code": "int top = stack.pop();",
-        "runtime_error": "java.util.EmptyStackException",
+        "code": "const el = document.getElementById('#btn');",
+        "runtime_error": "TypeError: Cannot read properties of null",
     }
     res = client.post("/api/v1/tutoring/explain-error", json=payload)
     assert res.status_code == 200
@@ -297,12 +273,11 @@ def test_api_tutoring_explain_error_endpoint():
     assert "content" in data["data"]
 
 
-def test_api_tutoring_simplify_concept_endpoint():
-    """Verifies POST /api/v1/tutoring/simplify-concept delivers analogical explanation."""
+def test_api_tutoring_simplify_concept_endpoint(client):
     payload = {
         "student_id": 1,
-        "concept_name": "LIFO Principle",
-        "student_question": "Why is it called Last-In First-Out?",
+        "concept_name": "CSS Flexbox Main Axis",
+        "student_question": "What is the difference between justify-content and align-items?",
     }
     res = client.post("/api/v1/tutoring/simplify-concept", json=payload)
     assert res.status_code == 200
@@ -311,11 +286,10 @@ def test_api_tutoring_simplify_concept_endpoint():
     assert "content" in data["data"]
 
 
-def test_api_tutoring_practice_questions_endpoint():
-    """Verifies POST /api/v1/tutoring/practice-questions returns formative questions."""
+def test_api_tutoring_practice_questions_endpoint(client):
     payload = {
         "student_id": 1,
-        "target_concept": "stack_underflow",
+        "target_concept": "css_flexbox",
         "difficulty": "Beginner",
         "count": 2,
     }
@@ -325,3 +299,18 @@ def test_api_tutoring_practice_questions_endpoint():
     assert data["success"] is True
     assert len(data["data"]["questions"]) >= 1
     assert data["data"]["questions"][0]["target_skill"] != ""
+
+
+def test_api_tutoring_diagnose_endpoint(client):
+    payload = {
+        "code": "<img src='photo.jpg'>",
+        "problem_id": 1,
+        "compiler_error": "",
+        "failing_test_input": "",
+    }
+    res = client.post("/api/v1/tutoring/diagnose", json=payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["success"] is True
+    codes = [m["rule_code"] for m in data["data"]["misconceptions_detected"]]
+    assert "HTML_MISSING_ALT" in codes

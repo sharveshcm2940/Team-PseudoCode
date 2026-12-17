@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, ConfigDict
 
 
 class PreferenceBase(BaseModel):
-    preferred_language: str = Field(default="java")
+    preferred_language: str = Field(default="javascript")
     theme: str = Field(default="dark")
     editor_font_size: int = Field(default=14, ge=10, le=24)
     scaffolding_verbosity: str = Field(default="balanced")  # minimal, balanced, detailed

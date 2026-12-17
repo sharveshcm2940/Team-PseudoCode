@@ -28,7 +28,7 @@ class Activity(Base):
     activity_type = Column(String(50), nullable=False)  # 'coding_exercise', 'conceptual_quiz', 'trace_walkthrough'
     description_md = Column(Text, nullable=False)
     difficulty = Column(String(20), default="Medium", nullable=False)  # Easy, Medium, Hard
-    starter_template = Column(Text, nullable=True)  # Java starter code or initial template
+    starter_template = Column(Text, nullable=True)  # HTML, CSS, or JavaScript starter code/template
     solution_reference = Column(Text, nullable=True)
     test_cases_json = Column(Text, nullable=True)  # JSON encoded test suite
     is_active = Column(Boolean, default=True, nullable=False)

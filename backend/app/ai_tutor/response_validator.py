@@ -1,22 +1,26 @@
 """
-Response Validation and Error Handling for AI Tutoring.
-Validates LLM outputs against pedagogical guardrails, ensures structured outputs,
-and provides deterministic fallbacks when external APIs are unavailable.
+Response Validation and Deterministic Fallbacks for Web and Mobile AI Tutoring.
+Validates LLM outputs against pedagogical guardrails and provides deterministic
+Web & Mobile fallbacks when external APIs are unavailable.
 """
 
 import json
 import re
-from typing import Dict, Any, Optional, List
-from app.ai_tutor.schemas import TutorResponse, PracticeQuestionItem, PracticeQuestionResponse, PracticeOption
-from app.intelligence.scaffolding import STACK_PARENTHESES_SCAFFOLDS, ScaffoldingLevel
+from typing import List, Optional
+
+from app.ai_tutor.schemas import (
+    PracticeOption,
+    PracticeQuestionItem,
+    PracticeQuestionResponse,
+    TutorResponse,
+)
 from app.core.logging import logger
+from app.intelligence.scaffolding import ScaffoldingLevel, WEB_MOBILE_SCAFFOLDS
 
 
 class ResponseValidator:
     """
-    Validates and sanitizes AI tutor outputs.
-    Ensures that no premature solutions are leaked, actionable calls-to-action exist,
-    and falls back to deterministic curriculum content when the LLM is unconfigured or fails.
+    Validates and sanitizes AI tutor outputs for Web and Mobile Application Development.
     """
 
     @classmethod
@@ -26,20 +30,18 @@ class ResponseValidator:
         scaffold_level: int,
         pedagogical_strategy: str,
     ) -> TutorResponse:
-        """
-        Validates LLM hint text against scaffolding rules.
-        Appends an actionable next step if omitted by the model.
-        """
         cleaned_text = llm_text.strip()
 
-        # Guard against full solutions on lower scaffolds (Level < 5)
-        if scaffold_level < 5:
-            # If the model dumped a complete method with public class or closing return
-            if "public class" in cleaned_text and "return " in cleaned_text:
-                logger.warning("LLM attempted to leak complete class definition on scaffold < 5; sanitizing.")
-                cleaned_text = re.sub(r"public class [^\{]+\{[^\}]+\}", "// [Complete class omitted to support active learning]", cleaned_text)
+        # Guard against full solution dumps on lower scaffolds (Level < 5)
+        if scaffold_level < 5 and len(cleaned_text.splitlines()) > 12 and "<!DOCTYPE html>" in cleaned_text:
+            logger.warning("LLM attempted to leak full HTML document on scaffold < 5; sanitizing.")
+            cleaned_text = re.sub(
+                r"<!DOCTYPE html>[\s\S]*?</html>",
+                "<!-- Complete HTML solution omitted to support active learning -->",
+                cleaned_text,
+                flags=re.IGNORECASE,
+            )
 
-        # Ensure call-to-action is present
         actionable_step = cls._extract_or_generate_actionable_step(cleaned_text, scaffold_level)
         if actionable_step and actionable_step.lower() not in cleaned_text.lower():
             cleaned_text += f"\n\nNext Step: {actionable_step}"
@@ -60,17 +62,17 @@ class ResponseValidator:
         scaffold_level: int,
         reason: str = "Gemini API unavailable",
     ) -> TutorResponse:
-        """
-        Supplies a deterministic, curriculum-aligned hint from the 6-Level Scaffolding engine.
-        """
+        """Supplies a deterministic Web & Mobile hint from the 6-Level Scaffolding engine."""
         level_enum = ScaffoldingLevel(min(max(scaffold_level, 0), 5))
-        scaffold = STACK_PARENTHESES_SCAFFOLDS.get(level_enum, STACK_PARENTHESES_SCAFFOLDS[ScaffoldingLevel.L1_CONCEPTUAL_PROMPT])
+        scaffold = WEB_MOBILE_SCAFFOLDS.get(
+            level_enum, WEB_MOBILE_SCAFFOLDS[ScaffoldingLevel.L1_CONCEPTUAL_PROMPT]
+        )
 
         content = scaffold["prompt"]
         if scaffold.get("pseudocode"):
-            content += f"\n\nPseudocode:\n```\n{scaffold['pseudocode']}\n```"
+            content += f"\n\nBlueprint:\n```\n{scaffold['pseudocode']}\n```"
         if scaffold.get("code_template"):
-            content += f"\n\nJava Skeleton:\n```java\n{scaffold['code_template']}\n```"
+            content += f"\n\nWeb Starter Skeleton:\n```html\n{scaffold['code_template']}\n```"
 
         actionable = cls._extract_or_generate_actionable_step(content, scaffold_level)
 
@@ -89,9 +91,8 @@ class ResponseValidator:
         cls,
         llm_text: str,
     ) -> TutorResponse:
-        """Validates and formats an error explanation."""
         cleaned_text = llm_text.strip()
-        actionable = "Inspect the line highlighted above and add a conditional guard check before attempting to re-run."
+        actionable = "Inspect the highlighted HTML element, CSS rule, or JS line and re-test your change."
         if "next step" not in cleaned_text.lower() and "try" not in cleaned_text.lower():
             cleaned_text += f"\n\nRecommended Action: {actionable}"
 
@@ -101,7 +102,7 @@ class ResponseValidator:
             content=cleaned_text,
             actionable_next_step=actionable,
             scaffold_level=2,
-            pedagogical_strategy="Error Diagnosis and Guard Guidance",
+            pedagogical_strategy="Web Error Diagnosis Guidance",
             fallback_reason=None,
         )
 
@@ -112,22 +113,23 @@ class ResponseValidator:
         runtime_error: Optional[str] = None,
         reason: str = "Gemini API unavailable",
     ) -> TutorResponse:
-        """Deterministic error explanation fallback."""
-        err_msg = compiler_error or runtime_error or "Unknown boundary error"
+        """Deterministic Web & Mobile error explanation fallback."""
+        err_msg = compiler_error or runtime_error or "Unknown validation or runtime discrepancy"
         content = (
             f"Observed Issue: {err_msg}\n\n"
-            "Diagnosis: In Stack implementations, runtime EmptyStackException or NoSuchElementException "
-            "typically arises when calling pop() or peek() on an empty collection without checking `isEmpty()` first.\n\n"
-            "Actionable Step: Add an `if (stack.isEmpty())` guard condition before attempting to pop elements."
+            "Diagnosis: In Web and Mobile applications, common causes include unclosed HTML tags, "
+            "missing `<label for='...'>` associations, Flexbox main/cross-axis mismatches, null DOM selectors, "
+            "or omitting `event.preventDefault()` on form submit handlers.\n\n"
+            "Actionable Step: Check the exact line or selector referenced in the error output and verify the element or state before re-running."
         )
 
         return TutorResponse(
             success=True,
             is_fallback=True,
             content=content,
-            actionable_next_step="Add an if (stack.isEmpty()) check before accessing top elements.",
+            actionable_next_step="Verify your selector/attribute or guard against null DOM references before updating.",
             scaffold_level=2,
-            pedagogical_strategy="Deterministic Error Remediation",
+            pedagogical_strategy="Deterministic Web Error Remediation",
             fallback_reason=reason,
         )
 
@@ -137,9 +139,8 @@ class ResponseValidator:
         llm_text: str,
         concept_name: str,
     ) -> TutorResponse:
-        """Validates and formats concept simplification."""
         cleaned_text = llm_text.strip()
-        actionable = f"Can you explain how elements enter and leave the {concept_name} in your own words?"
+        actionable = f"In your own words, how would you apply {concept_name} in a small HTML/CSS/JS page?"
 
         return TutorResponse(
             success=True,
@@ -157,24 +158,25 @@ class ResponseValidator:
         concept_name: str,
         reason: str = "Gemini API unavailable",
     ) -> TutorResponse:
-        """Deterministic concept simplification fallback."""
+        """Deterministic Web & Mobile concept simplification fallback."""
         content = (
             f"Concept: {concept_name}\n\n"
-            "Real-World Analogy: Think of a spring-loaded cafeteria plate dispenser. "
-            "You can only add a plate to the top (push), and the only plate you can take is the most recent one placed on top (pop). "
-            "This is Last-In, First-Out (LIFO).\n\n"
-            "Java Minimal Snippet:\n"
-            "```java\n"
-            "Deque<Integer> stack = new ArrayDeque<>();\n"
-            "stack.push(10); // add to top\n"
-            "int top = stack.pop(); // removes 10\n"
+            "Real-World Analogy: Think of a web page like a building: HTML provides the structural rooms and labels, "
+            "CSS arranges the furniture and responsive layout (like Flexbox rows and columns), and JavaScript/DOM events "
+            "wire up light switches and doors so the page responds when a user clicks or submits a form.\n\n"
+            "Minimal Web Snippet:\n"
+            "```javascript\n"
+            "const form = document.querySelector('#signup-form');\n"
+            "form.addEventListener('submit', (event) => {\n"
+            "  event.preventDefault();\n"
+            "});\n"
             "```"
         )
         return TutorResponse(
             success=True,
             is_fallback=True,
             content=content,
-            actionable_next_step="Try writing a short Java main method that pushes 3 numbers onto an ArrayDeque and pops them in order.",
+            actionable_next_step="Try connecting a `<label>` and `<input>` or attaching a click/submit listener in a small snippet.",
             scaffold_level=1,
             pedagogical_strategy="Deterministic Analogical Explanation",
             fallback_reason=reason,
@@ -186,8 +188,6 @@ class ResponseValidator:
         llm_text: str,
         target_concept: str,
     ) -> PracticeQuestionResponse:
-        """Parses and validates strict JSON practice questions."""
-        # Clean markdown code blocks if returned
         cleaned = llm_text.strip()
         cleaned = re.sub(r"^```(json)?\s*", "", cleaned, flags=re.MULTILINE)
         cleaned = re.sub(r"\s*```$", "", cleaned, flags=re.MULTILINE)
@@ -206,10 +206,10 @@ class ResponseValidator:
                 questions.append(
                     PracticeQuestionItem(
                         question_id=item.get("question_id", f"PQ-{target_concept[:3].upper()}-01"),
-                        prompt=item.get("prompt", "Analyze the Java stack operation:"),
+                        prompt=item.get("prompt", "Analyze the Web & Mobile code snippet:"),
                         options=opts,
                         correct_option_id=item.get("correct_option_id", "A"),
-                        explanation=item.get("explanation", "Correct based on LIFO rules."),
+                        explanation=item.get("explanation", "Correct based on Web standards."),
                         target_skill=item.get("target_skill", target_concept),
                         difficulty=item.get("difficulty", "Intermediate"),
                         sample_code_snippet=item.get("sample_code_snippet"),
@@ -234,37 +234,37 @@ class ResponseValidator:
         target_concept: str,
         reason: str = "Gemini API unavailable",
     ) -> PracticeQuestionResponse:
-        """Deterministic practice question fallback."""
+        """Deterministic Web & Mobile practice question fallback."""
         items = [
             PracticeQuestionItem(
-                question_id="PQ-STACK-DET-01",
-                prompt="In Java, what exception is thrown when calling `pop()` on an empty `java.util.Stack` instance?",
+                question_id="PQ-WEB-DET-01",
+                prompt="In CSS Flexbox with `flex-direction: column`, which property aligns items horizontally (along the cross axis)?",
                 options=[
-                    PracticeOption(id="A", text="NullPointerException"),
-                    PracticeOption(id="B", text="EmptyStackException"),
-                    PracticeOption(id="C", text="IndexOutOfBoundsException"),
-                    PracticeOption(id="D", text="IllegalStateException"),
+                    PracticeOption(id="A", text="justify-content"),
+                    PracticeOption(id="B", text="align-items"),
+                    PracticeOption(id="C", text="flex-wrap"),
+                    PracticeOption(id="D", text="text-align"),
                 ],
                 correct_option_id="B",
-                explanation="java.util.Stack throws EmptyStackException when pop() or peek() is executed on an empty stack. To prevent this, always query isEmpty() first.",
-                target_skill="stack_underflow",
+                explanation="`justify-content` always aligns along the main axis (vertical in column mode), whereas `align-items` aligns along the cross axis (horizontal in column mode).",
+                target_skill="css_flexbox",
                 difficulty="Beginner",
-                sample_code_snippet="Stack<Integer> s = new Stack<>();\ns.pop(); // What happens here?",
+                sample_code_snippet=".card-list {\n  display: flex;\n  flex-direction: column;\n  /* Which property centers items horizontally? */\n}",
             ),
             PracticeQuestionItem(
-                question_id="PQ-STACK-DET-02",
-                prompt="Given the string expression '([)]', what is the state of a verification stack right when the ']' is evaluated?",
+                question_id="PQ-WEB-DET-02",
+                prompt="Why should untrusted user input be rendered with `element.textContent` instead of `element.innerHTML`?",
                 options=[
-                    PracticeOption(id="A", text="Stack contains '(', matching ']' correctly."),
-                    PracticeOption(id="B", text="Stack contains '[' on top; mismatched with ']'."),
-                    PracticeOption(id="C", text="Stack contains '(' on top; mismatched because top is '(' and current is ']'."),
-                    PracticeOption(id="D", text="Stack is completely empty."),
+                    PracticeOption(id="A", text="textContent automatically converts JSON objects to arrays."),
+                    PracticeOption(id="B", text="textContent treats the value as plain text, preventing HTML injection / XSS."),
+                    PracticeOption(id="C", text="innerHTML only works inside <form> elements."),
+                    PracticeOption(id="D", text="textContent submits the form without calling preventDefault()."),
                 ],
-                correct_option_id="C",
-                explanation="After encountering '(' then '[', '[' is pushed then popped by ']'? Wait: for '([)]', at ']', the stack has '(' and '['. ']' matches '[', so '[' pops! Next is ')', matching '('. But in '([)]', at index 2 is ')': top is '[', which mismatches ')'!",
-                target_skill="parentheses_validation",
+                correct_option_id="B",
+                explanation="`textContent` inserts plain text without parsing HTML tags, preventing cross-site scripting (XSS) when displaying user-supplied content.",
+                target_skill="dom_manipulation",
                 difficulty="Intermediate",
-                sample_code_snippet="// Validating balanced parentheses order",
+                sample_code_snippet="banner.textContent = userMessage;",
             ),
         ]
         return PracticeQuestionResponse(
@@ -277,14 +277,12 @@ class ResponseValidator:
 
     @staticmethod
     def _extract_or_generate_actionable_step(text: str, level: int) -> str:
-        """Determines the appropriate active-learning prompt for the student."""
         steps = {
-            0: "Implement the logic in your code editor and run the test suite to observe behavior.",
-            1: "Reflect on how the LIFO ordering applies here and state your reasoning in a code comment.",
-            2: "Add an if-statement checking the boundary edge case before the operation.",
-            3: "Translate step 2 of the pseudocode into Java syntax in your method.",
-            4: "Fill in the condition marked in the partial code skeleton.",
-            5: "Trace through the worked solution with an edge case like an empty input to verify understanding.",
+            0: "Implement the HTML, CSS, or JavaScript solution and run the validation checks.",
+            1: "Reflect on the web standard or layout/DOM behavior and describe your plan in a comment.",
+            2: "Inspect the targeted HTML attribute, CSS axis, selector, or event guard.",
+            3: "Implement step 2 of the blueprint in your HTML/CSS/JS code.",
+            4: "Fill in the TODO section marked inside the partial starter skeleton.",
+            5: "Test the worked solution with both valid and empty/invalid inputs to verify edge cases.",
         }
         return steps.get(level, steps[1])
-

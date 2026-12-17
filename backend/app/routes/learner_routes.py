@@ -31,7 +31,7 @@ def get_learner_profile(learner_id: int, db: Session = Depends(get_db)):
     if not student_obj:
         # Create a candidate record if none exists yet
         student_obj = Student(
-            external_id=f"22IT00{learner_id}",
+            external_id=f"WM00{learner_id}",
             full_name="Enrolled Candidate",
             email=f"candidate{learner_id}@engineering.edu",
             is_active=True,

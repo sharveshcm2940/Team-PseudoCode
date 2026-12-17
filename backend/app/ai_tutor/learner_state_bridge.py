@@ -78,13 +78,15 @@ class LearnerStateBridge:
             except Exception as exc:
                 logger.warning(f"LearnerStateBridge DB query failed: {exc}")
 
-        # Fallback / baseline defaults if no DB records exist yet
+        # Fallback / baseline defaults if no DB records exist yet (Web & Mobile MVP concepts)
         if not mastery_map:
             mastery_map = {
-                SkillType.STACK_CONCEPTUAL.value: 0.35,
-                SkillType.STACK_JAVA_IMPL.value: 0.25,
-                SkillType.STACK_UNDERFLOW.value: 0.20,
-                SkillType.PARENTHESES_VALIDATION.value: 0.20,
+                SkillType.HTML_FORMS.value: 0.25,
+                SkillType.CSS_FLEXBOX.value: 0.20,
+                SkillType.JS_VARIABLES_FUNCTIONS.value: 0.20,
+                SkillType.DOM_MANIPULATION.value: 0.18,
+                SkillType.EVENT_HANDLING.value: 0.18,
+                SkillType.FORM_VALIDATION.value: 0.18,
             }
 
         avg_mastery = sum(mastery_map.values()) / max(len(mastery_map), 1)

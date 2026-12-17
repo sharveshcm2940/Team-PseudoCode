@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, ConfigDict
 class UnitBase(BaseModel):
     subject_id: int
     unit_number: int = Field(..., ge=1)
-    title: str = Field(..., json_schema_extra={"example": "Unit 1: Linear Collections"})
+    title: str = Field(..., json_schema_extra={"example": "Module 1: Web Foundations and HTML5"})
     description: Optional[str] = None
     order_index: int = 0
 

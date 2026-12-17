@@ -14,7 +14,7 @@ def setup_logging(log_level: str = "INFO") -> logging.Logger:
     """
     numeric_level = getattr(logging, log_level.upper(), logging.INFO)
 
-    logger = logging.getLogger("dsa_tutor")
+    logger = logging.getLogger("web_mobile_tutor")
     logger.setLevel(numeric_level)
 
     # Avoid adding duplicate handlers if setup_logging is called multiple times

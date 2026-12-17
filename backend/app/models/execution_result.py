@@ -1,6 +1,6 @@
 """
 Execution Result database model.
-Captures compiler and runtime sandbox telemetry (e.g., from Judge0 CE).
+Captures validator, linter, and sandbox test-runner telemetry.
 """
 
 from datetime import datetime, timezone

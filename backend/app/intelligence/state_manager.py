@@ -1,28 +1,34 @@
 """
-Learner State Management Module.
-Maintains multi-dimensional skill vectors, misconception lifecycle, and independent success records.
-CRITICAL INVARIANT: Mastery scores are strictly calculated via BKT mathematics from assessment/execution evidence.
-LLMs are NEVER permitted to assign or modify mastery scores.
+Learner State Management Module (Web and Mobile Application Development).
+
+Maintains multi-dimensional concept mastery vectors, misconception lifecycle,
+and independent success records, reusing `ml_models` for BKT, error classification,
+and structured diagnostic inference.
 """
 
-from typing import Dict, Any, List, Optional
 from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
-from app.intelligence.bkt import SkillType, BayesianKnowledgeTracer, bkt_engine, BKTUpdateResult
-from app.intelligence.error_classifier import ClassifiedError, error_classifier
+from app.intelligence.bkt import (
+    BKTUpdateResult,
+    BayesianKnowledgeTracer,
+    SkillType,
+    bkt_engine,
+)
+from app.intelligence.error_classifier import error_classifier
+from app.intelligence.intervention import InterventionDecision, intervention_selector
 from app.intelligence.misconceptions import (
     MisconceptionRecord,
-    CognitiveMisconceptionDiagnoser,
     misconception_diagnoser,
-    MisconceptionStatus,
 )
-from app.intelligence.scaffolding import ScaffoldingLevel
-from app.intelligence.intervention import AdaptiveInterventionSelector, InterventionDecision, intervention_selector
+from ml_models.adapters import evidence_event_from_backend_attempt
+from ml_models.diagnostic_inference import diagnostic_inference_engine
 
 
 class SkillStateSnapshot(BaseModel):
-    """Snapshot of a single fine-grained skill state."""
+    """Snapshot of a single fine-grained concept state."""
+
     skill_name: str
     p_known: float
     mastery_percentage: float
@@ -34,6 +40,7 @@ class SkillStateSnapshot(BaseModel):
 
 class LearnerCognitiveState(BaseModel):
     """Complete multi-dimensional cognitive state of a student."""
+
     student_id: int
     skills: Dict[str, SkillStateSnapshot]
     active_misconceptions: Dict[str, MisconceptionRecord]
@@ -46,15 +53,15 @@ class LearnerCognitiveState(BaseModel):
 
 class LearnerStateManager:
     """
-    Manages the lifecycle of a learner's cognitive state.
-    Coordinates between BKT, error classifier, misconception accumulator, and intervention selector.
+    Manages the lifecycle of a learner's cognitive state across Web and Mobile
+    Application Development concepts.
     """
 
     def __init__(self, tracer: Optional[BayesianKnowledgeTracer] = None):
         self.tracer = tracer or bkt_engine
 
     def initialize_state(self, student_id: int) -> LearnerCognitiveState:
-        """Initializes a new learner cognitive state with calibrated default priors."""
+        """Initializes a new learner cognitive state with Web & Mobile concept priors."""
         skills: Dict[str, SkillStateSnapshot] = {}
         for skill in SkillType:
             params = self.tracer.get_skill_params(skill)
@@ -86,12 +93,13 @@ class LearnerStateManager:
         compile_output: Optional[str] = None,
         stderr: Optional[str] = None,
         test_failures: Optional[List[Dict[str, Any]]] = None,
+        target_concept_id: str = SkillType.HTML_FORMS.value,
+        technology: str = "auto",
     ) -> Dict[str, Any]:
         """
-        Processes physical execution evidence to update BKT skills, candidate/confirmed misconceptions,
-        and determines the next recommended intervention.
+        Processes submission evidence to update concept BKT states, candidate/confirmed
+        misconceptions, ML diagnostic inference, and recommended scaffolding.
         """
-        # Reset attempt counter if moving to a new activity
         if state.current_activity_id != activity_id:
             state.current_activity_id = activity_id
             state.activity_attempt_count = 0
@@ -99,40 +107,43 @@ class LearnerStateManager:
             state.last_intervention_successful = None
 
         state.activity_attempt_count += 1
-        has_compilation = bool(compile_output and compile_output.strip())
+        has_syntax_or_validation_error = bool(compile_output and compile_output.strip())
 
-        # 1. Error Classification
+        # 1. Error Classification (delegates to ml_models.error_diagnosis)
         classified_errors = error_classifier.classify_execution(
             code=code,
             compile_output=compile_output,
             stderr=stderr,
             test_failures=test_failures,
+            technology=technology,
         )
 
         # 2. Misconception Evidence Accumulation
-        # INVARIANT: Single errors remain candidates; only repeated errors confirm
+        # INVARIANT: Single errors remain candidates; repeated errors confirm
         if not is_passed:
             state.active_misconceptions = misconception_diagnoser.evaluate_errors(
                 classified_errors=classified_errors,
                 existing_history=state.active_misconceptions,
             )
         else:
-            # Demonstration of clean success resolves active bugs
             state.active_misconceptions = misconception_diagnoser.mark_resolved_misconceptions(
                 state.active_misconceptions,
                 successful_run=is_passed and not was_assisted,
             )
 
-        # 3. Objective Evidence Mapping to Discrete Skills
-        # Determine performance on individual skills from error signatures
-        evidence_map: Dict[SkillType, bool] = {
-            SkillType.STACK_JAVA_IMPL: not has_compilation,
-            SkillType.STACK_UNDERFLOW: not any("EmptyStack" in e.title or "Underflow" in e.title for e in classified_errors),
-            SkillType.PARENTHESES_VALIDATION: not any("Nested" in e.title or "Matching" in e.title or "Invariant" in e.title for e in classified_errors),
-            SkillType.STACK_CONCEPTUAL: is_passed or (not has_compilation and len(classified_errors) <= 1),
-        }
+        # 3. Objective Evidence Mapping to Discrete Web & Mobile Concepts
+        failed_concepts = {e.concept_id for e in classified_errors}
+        evidence_map: Dict[SkillType, bool] = {}
+        for skill_enum in SkillType:
+            if skill_enum.value in failed_concepts:
+                evidence_map[skill_enum] = False
+            elif skill_enum.value == target_concept_id:
+                evidence_map[skill_enum] = is_passed
 
-        # 4. Bayesian Knowledge Tracing Updates
+        if not evidence_map:
+            evidence_map[SkillType.HTML_FORMS] = is_passed
+
+        # 4. Bayesian Knowledge Tracing Updates (delegates to ml_models.bkt)
         bkt_results: Dict[str, BKTUpdateResult] = {}
         for skill_enum, skill_passed in evidence_map.items():
             current_snap = state.skills[skill_enum.value]
@@ -143,7 +154,6 @@ class LearnerStateManager:
             )
             bkt_results[skill_enum.value] = bkt_res
 
-            # Update snapshot metrics
             current_snap.p_known = bkt_res.next_prior_p_known
             current_snap.mastery_percentage = bkt_res.mastery_percentage
             current_snap.is_mastered = bkt_res.is_mastered
@@ -154,12 +164,44 @@ class LearnerStateManager:
                 else:
                     current_snap.independent_successes += 1
 
-        # 5. Calculate Independent Success Ratio
-        total_successes = sum(s.independent_successes + s.assisted_successes for s in state.skills.values())
-        independent_successes = sum(s.independent_successes for s in state.skills.values())
-        independent_ratio = (independent_successes / total_successes) if total_successes > 0 else 0.5
+        # 5. Structured ML Diagnostic Inference Snapshot
+        concept_for_event = (
+            target_concept_id
+            if target_concept_id in state.skills
+            else SkillType.HTML_FORMS.value
+        )
+        ev = evidence_event_from_backend_attempt(
+            attempt={
+                "id": f"act_{activity_id}_att_{state.activity_attempt_count}",
+                "student_id": state.student_id,
+                "activity_id": activity_id,
+                "attempt_number": state.activity_attempt_count,
+                "is_correct": is_passed,
+                "score": 100.0 if is_passed else 0.0,
+                "was_assisted": was_assisted,
+                "scaffolding_level_accessed": state.current_scaffolding_level,
+            },
+            concept_id=concept_for_event,
+            error_codes=[e.rule_code for e in classified_errors if e.rule_code != "UNKNOWN"],
+            error_categories=[e.category.value for e in classified_errors],
+        )
+        ml_diag = diagnostic_inference_engine.diagnose_from_events(
+            student_id=state.student_id,
+            events=[ev],
+        )
 
-        # 6. Adaptive Intervention Selection
+        # 6. Independent Success Ratio
+        total_successes = sum(
+            s.independent_successes + s.assisted_successes for s in state.skills.values()
+        )
+        independent_successes = sum(
+            s.independent_successes for s in state.skills.values()
+        )
+        independent_ratio = (
+            (independent_successes / total_successes) if total_successes > 0 else 0.5
+        )
+
+        # 7. Adaptive Intervention Selection
         skill_masteries = {s_name: s_snap.p_known for s_name, s_snap in state.skills.items()}
         intervention_decision: Optional[InterventionDecision] = None
 
@@ -171,7 +213,8 @@ class LearnerStateManager:
                 current_scaffolding_level=state.current_scaffolding_level,
                 independent_success_ratio=independent_ratio,
                 last_intervention_successful=state.last_intervention_successful,
-                has_compilation_error=has_compilation,
+                has_compilation_error=has_syntax_or_validation_error,
+                target_concept_id=concept_for_event,
             )
             state.current_scaffolding_level = intervention_decision.selected_level.value
 
@@ -181,12 +224,18 @@ class LearnerStateManager:
             "is_passed": is_passed,
             "was_assisted": was_assisted,
             "classified_errors": [e.model_dump() for e in classified_errors],
-            "active_misconceptions": {k: v.model_dump() for k, v in state.active_misconceptions.items()},
+            "active_misconceptions": {
+                k: v.model_dump() for k, v in state.active_misconceptions.items()
+            },
             "bkt_updates": {k: v.model_dump() for k, v in bkt_results.items()},
-            "recommended_intervention": intervention_decision.model_dump() if intervention_decision else None,
+            "ml_diagnostics": {
+                k: v.model_dump(mode="json") for k, v in ml_diag.items()
+            },
+            "recommended_intervention": (
+                intervention_decision.model_dump() if intervention_decision else None
+            ),
             "state_snapshot": state.model_dump(),
         }
 
 
 learner_state_manager = LearnerStateManager()
-

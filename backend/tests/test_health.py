@@ -4,11 +4,12 @@ Unit tests for system health and discovery endpoints.
 
 
 def test_root_discovery(client):
-    """Test that the root endpoint returns 200 with service information."""
+    """Test that the root endpoint returns 200 with Web & Mobile service information."""
     response = client.get("/")
     assert response.status_code == 200
     data = response.json()
-    assert "IT22301" in data["course"]
+    assert data["course"] == "Web and Mobile Application Development"
+    assert data["course_id"] == "web_mobile_app_dev"
     assert data["status"] == "online"
 
 
@@ -19,5 +20,5 @@ def test_api_health_check(client):
     payload = response.json()
     assert payload["success"] is True
     assert payload["data"]["database_connected"] is True
-    assert "services" in payload["data"]
-
+    assert "gemini" in payload["data"]["services"]
+    assert "web_runner" in payload["data"]["services"]

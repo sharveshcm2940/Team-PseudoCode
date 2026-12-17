@@ -27,7 +27,7 @@ class CodeSubmission(Base):
     activity_id = Column(Integer, ForeignKey("activities.id", ondelete="CASCADE"), nullable=False, index=True)
 
     source_code = Column(Text, nullable=False)
-    language = Column(String(30), default="java", nullable=False)
+    language = Column(String(30), default="javascript", nullable=False)
     submission_timestamp = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     # Relationships

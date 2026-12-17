@@ -1,6 +1,6 @@
 """
-Concept Simplification Interface for AI Tutoring.
-Explains complex DSA concepts using intuitive analogies and minimal Java snippets.
+Concept Simplification Interface for Web & Mobile AI Tutoring.
+Explains Web & Mobile concepts using intuitive analogies and minimal HTML/CSS/JS snippets.
 Calibrated to the student's mastery level.
 """
 
@@ -14,8 +14,8 @@ from app.core.logging import logger
 
 class ConceptSimplifier:
     """
-    Translates abstract data structures and algorithmic invariants
-    into intuitive conceptual models and simple Java demonstrations.
+    Translates Web & Mobile development concepts into intuitive conceptual models
+    and concise HTML/CSS/JavaScript demonstrations.
     """
 
     def __init__(self, client: Optional[GeminiClient] = None):
@@ -29,7 +29,7 @@ class ConceptSimplifier:
         analogy_domain: str = "everyday physical systems",
     ) -> TutorResponse:
         """
-        Generates an intuitive explanation with real-world analogies and concise Java code.
+        Generates an intuitive explanation with real-world analogies and concise HTML/CSS/JavaScript code.
         """
         if not self.client.is_configured:
             return ResponseValidator.get_fallback_simplification(

@@ -26,7 +26,7 @@ class ResourceNotFoundException(AppException):
 
 
 class ExternalServiceException(AppException):
-    """Raised when an upstream third-party service (e.g. Judge0, Gemini) encounters an error."""
+    """Raised when an upstream third-party service (e.g. Web Runner, Gemini) encounters an error."""
 
     def __init__(self, service_name: str, details: Any = None):
         super().__init__(

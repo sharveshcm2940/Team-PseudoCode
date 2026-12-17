@@ -1,36 +1,83 @@
 """
-Practical Error Classification Module.
-Categorizes student programming mistakes into a structured, explainable taxonomy.
+Practical Error Classification Module (Web & Mobile Application Development).
+
+Delegates error pattern matching to `ml_models.error_diagnosis.error_diagnoser`
+so the backend and ML subsystem share a single rule catalog.
 """
 
 from enum import Enum
-from typing import List, Dict, Any, Optional
-from pydantic import BaseModel, Field
+from typing import Any, Dict, List, Optional
+from pydantic import BaseModel
+
+from ml_models.error_diagnosis import (
+    ErrorCategory as MLErrorCategory,
+    Severity as MLSeverity,
+    error_diagnoser,
+)
 
 
 class ErrorCategory(str, Enum):
-    """Taxonomy of practical programming and algorithmic errors."""
-    COMPILATION = "compilation"                   # Java syntax, import, or type mismatch
-    RUNTIME_EXCEPTION = "runtime_exception"       # General unhandled exceptions
-    EMPTY_STACK_ACCESS = "empty_stack_access"     # EmptyStackException / underflow on pop/peek
-    MATCHING_ORDER = "matching_order"             # Comparing mismatched bracket pairs or inverted order
-    NESTED_BRACKET = "nested_bracket"             # Failing interleaved nesting (e.g., "([)]")
-    EDGE_CASE = "edge_case"                       # Boundary failures (empty string, single bracket, odd length)
-    INVARIANT_VIOLATION = "invariant_violation"   # Forgetting to verify stack.isEmpty() at end of traversal
+    """Web and Mobile error categories aligned with `ml_models.error_diagnosis`."""
+
+    HTML_SYNTAX = "html_syntax_error"
+    HTML_STRUCTURE = "html_structure_error"
+    HTML_ATTRIBUTE = "html_attribute_error"
+    HTML_SEMANTICS = "html_semantic_error"
+    HTML_ACCESSIBILITY = "html_accessibility_error"
+
+    CSS_SELECTOR = "css_selector_error"
+    CSS_PROPERTY = "css_property_error"
+    CSS_LAYOUT = "css_layout_error"
+    CSS_FLEXBOX = "css_flexbox_error"
+    CSS_RESPONSIVE = "css_responsive_error"
+
+    JS_SYNTAX = "javascript_syntax_error"
+    JS_RUNTIME = "javascript_runtime_error"
+    JS_TYPE = "javascript_type_error"
+    JS_UNDEFINED = "javascript_undefined_reference"
+    JS_SCOPE = "javascript_scope_error"
+    JS_LOGIC = "javascript_logic_error"
+
+    DOM_SELECTOR = "dom_selector_error"
+    DOM_MANIPULATION = "dom_manipulation_error"
+    EVENT_HANDLING = "event_handling_error"
+
+    ASYNC_JS = "async_javascript_error"
+    API_FETCH = "api_fetch_error"
+
+    FORM_VALIDATION = "form_validation_error"
+    INPUT_SANITIZATION = "input_sanitization_issue"
+    WEB_SECURITY = "web_security_issue"
+
+    BACKEND_HTTP = "backend_http_error"
+    SQL_SYNTAX = "sql_syntax_error"
+    SQL_CONSTRAINT = "sql_constraint_error"
+    DATABASE_CONNECTION = "database_connection_error"
+    DATABASE_OPERATION = "database_operation_error"
+
+    MOBILE_UI = "mobile_ui_error"
+    MOBILE_NAVIGATION = "mobile_navigation_error"
+
+    LOGICAL = "logical_error"
+    UNKNOWN = "unknown_error"
 
 
 class ErrorSeverity(str, Enum):
     """Severity weighting for cognitive intervention prioritization."""
-    CRITICAL = "critical"   # Blocks execution completely (compilation, crash)
-    MAJOR = "major"         # Core algorithmic logic failure (incorrect state transition)
-    MINOR = "minor"         # Boundary or edge condition slip
-    WARNING = "warning"     # Inefficient structure or redundant operation
+
+    CRITICAL = "critical"
+    MAJOR = "major"
+    MINOR = "minor"
+    WARNING = "warning"
 
 
 class ClassifiedError(BaseModel):
-    """Structured representation of an evaluated error signature."""
+    """Structured representation of an evaluated Web & Mobile error signature."""
+
     category: ErrorCategory
     severity: ErrorSeverity
+    rule_code: str = "UNKNOWN"
+    concept_id: str = "general"
     title: str
     description: str
     evidence_snippet: Optional[str] = None
@@ -39,153 +86,84 @@ class ClassifiedError(BaseModel):
     is_recurrent: bool = False
 
 
+_ML_SEVERITY_MAP = {
+    MLSeverity.HIGH: ErrorSeverity.CRITICAL,
+    MLSeverity.MEDIUM: ErrorSeverity.MAJOR,
+    MLSeverity.LOW: ErrorSeverity.MINOR,
+}
+
+
 class PracticalErrorClassifier:
     """
-    Evaluates sandbox execution artifacts (compiler outputs, stderr, test inputs/outputs)
-    and classifies practical coding errors with zero black-box assumptions.
+    Backend adapter over `ml_models.error_diagnosis.error_diagnoser`.
+    Translates validator/linter output, runtime logs, and test failures into
+    structured `ClassifiedError` items without duplicating regex rules.
     """
 
     @classmethod
     def classify_execution(
         cls,
-        code: str,
+        code: str = "",
         compile_output: Optional[str] = None,
         stderr: Optional[str] = None,
         test_failures: Optional[List[Dict[str, Any]]] = None,
+        technology: str = "auto",
     ) -> List[ClassifiedError]:
-        """
-        Analyzes compilation output, runtime exceptions, and failing test vectors
-        to produce a prioritized list of classified errors.
-        """
+        failures_text: List[str] = []
+        first_failed_input: Optional[str] = None
+
+        for fail in test_failures or []:
+            if isinstance(fail, str):
+                failures_text.append(fail)
+            elif isinstance(fail, dict):
+                if first_failed_input is None and fail.get("input") is not None:
+                    first_failed_input = str(fail.get("input"))
+                parts = [
+                    str(fail[k])
+                    for k in ("error", "message", "description", "expected", "actual")
+                    if fail.get(k) is not None
+                ]
+                if parts:
+                    failures_text.append(" ".join(parts))
+
+        ml_results = error_diagnoser.diagnose(
+            code=code or "",
+            compile_output=compile_output or "",
+            runtime_output=stderr or "",
+            test_failures=failures_text or None,
+            technology=technology,
+        )
+
         classified: List[ClassifiedError] = []
-        test_failures = test_failures or []
-
-        # 1. Compilation Error Analysis
-        if compile_output and compile_output.strip():
-            classified.append(cls._classify_compilation_error(compile_output))
-
-        # 2. Runtime Error Analysis (e.g. EmptyStackException)
-        if stderr and stderr.strip():
-            runtime_err = cls._classify_runtime_error(stderr)
-            if runtime_err:
-                classified.append(runtime_err)
-
-        # 3. Test Vector Failure Analysis
-        for fail in test_failures:
-            inp = fail.get("input", "")
-            exp = fail.get("expected", "")
-            act = fail.get("actual", "")
-
-            # Check for Empty Stack Access on Closing Bracket First
-            if inp in ('"]"', '")"', '"}"', '"][)"') and (
-                "EmptyStackException" in str(fail.get("error", "")) or "false" in exp and "true" not in act
+        for res in ml_results:
+            if res.category in (
+                MLErrorCategory.INSUFFICIENT_EVIDENCE,
+                MLErrorCategory.POSITIVE_EVIDENCE,
+                MLErrorCategory.UNKNOWN,
             ):
-                classified.append(
-                    ClassifiedError(
-                        category=ErrorCategory.EMPTY_STACK_ACCESS,
-                        severity=ErrorSeverity.CRITICAL,
-                        title="Empty Stack Access on Unmatched Closing Bracket",
-                        description="Attempted to inspect or pop from an empty stack when the first character is a closing bracket.",
-                        affected_test_input=inp,
-                        suggested_action="Verify `!stack.isEmpty()` before calling `stack.pop()` or `stack.peek()`.",
-                    )
-                )
+                continue
 
-            # Check for Nested Bracket Misconception (e.g. "([)]")
-            elif inp in ('"([)]"', '"[({})]"', '"[(])"') and exp == "false":
-                classified.append(
-                    ClassifiedError(
-                        category=ErrorCategory.NESTED_BRACKET,
-                        severity=ErrorSeverity.MAJOR,
-                        title="Nested Bracket Ordering Violation",
-                        description="Fails when bracket types interleave without proper LIFO nesting (e.g., '([)]').",
-                        affected_test_input=inp,
-                        suggested_action="Ensure the top of the stack matches the specific opening counterpart of the current closing bracket.",
-                    )
-                )
+            try:
+                cat = ErrorCategory(res.category.value)
+            except ValueError:
+                cat = ErrorCategory.UNKNOWN
 
-            # Check for Edge Cases (Empty string or Odd length)
-            elif inp in ('""', '"[]"') or (len(inp.strip('"')) % 2 != 0 and exp == "false"):
-                classified.append(
-                    ClassifiedError(
-                        category=ErrorCategory.EDGE_CASE,
-                        severity=ErrorSeverity.MINOR,
-                        title="Edge Case / Boundary Slip",
-                        description="Fails on boundary inputs such as empty strings, single characters, or odd-length bracket strings.",
-                        affected_test_input=inp,
-                        suggested_action="A valid bracket sequence cannot have an odd length, and an empty sequence is vacuously valid.",
-                    )
+            classified.append(
+                ClassifiedError(
+                    category=cat,
+                    severity=_ML_SEVERITY_MAP.get(res.severity, ErrorSeverity.MAJOR),
+                    rule_code=res.error_code,
+                    concept_id=res.concept_id,
+                    title=res.title,
+                    description=res.explanation,
+                    evidence_snippet=res.evidence,
+                    affected_test_input=first_failed_input,
+                    suggested_action=res.suggested_action,
+                    is_recurrent=res.occurrence_count >= 2,
                 )
-
-            # Check for Invariant Violation (Unclosed opening brackets e.g. "(((")
-            elif inp in ('"((("', '"["', '"{"', '"(()"') and exp == "false" and act == "true":
-                classified.append(
-                    ClassifiedError(
-                        category=ErrorCategory.INVARIANT_VIOLATION,
-                        severity=ErrorSeverity.MAJOR,
-                        title="Unclosed Opening Brackets Invariant Failure",
-                        description="Reported valid when open brackets remain unclosed on the stack at the end of input.",
-                        affected_test_input=inp,
-                        suggested_action="Return `stack.isEmpty()` at the conclusion of the iteration instead of returning `true`.",
-                    )
-                )
+            )
 
         return classified
 
-    @classmethod
-    def _classify_compilation_error(cls, compile_text: str) -> ClassifiedError:
-        """Classifies compiler messages into readable diagnostics."""
-        clean_text = compile_text[:300]
-        if "cannot find symbol" in clean_text:
-            return ClassifiedError(
-                category=ErrorCategory.COMPILATION,
-                severity=ErrorSeverity.CRITICAL,
-                title="Unresolved Symbol or Missing Import",
-                description="The compiler cannot locate class or method definition (e.g. `import java.util.Stack;`).",
-                evidence_snippet=clean_text,
-                suggested_action="Ensure `import java.util.Stack;` is present and class names match standard Java syntax.",
-            )
-        elif "incompatible types" in clean_text:
-            return ClassifiedError(
-                category=ErrorCategory.COMPILATION,
-                severity=ErrorSeverity.CRITICAL,
-                title="Generic Type Incompatibility",
-                description="Type mismatch between primitives and wrapper types (e.g. `Stack<char>` instead of `Stack<Character>`).",
-                evidence_snippet=clean_text,
-                suggested_action="Use `Stack<Character>` rather than primitive `char` as generic type arguments.",
-            )
-        return ClassifiedError(
-            category=ErrorCategory.COMPILATION,
-            severity=ErrorSeverity.CRITICAL,
-            title="Java Syntax or Structure Compilation Error",
-            description="The Java compiler encountered invalid syntax or unmatched delimiters.",
-            evidence_snippet=clean_text,
-            suggested_action="Review line numbers indicated in compiler output to fix semicolons or braces.",
-        )
-
-    @classmethod
-    def _classify_runtime_error(cls, stderr_text: str) -> Optional[ClassifiedError]:
-        """Classifies runtime crash signatures."""
-        if "EmptyStackException" in stderr_text:
-            return ClassifiedError(
-                category=ErrorCategory.EMPTY_STACK_ACCESS,
-                severity=ErrorSeverity.CRITICAL,
-                title="Java EmptyStackException",
-                description="`pop()` or `peek()` was invoked when the stack contained no elements.",
-                evidence_snippet="java.util.EmptyStackException",
-                suggested_action="Guard every `pop()` operation with `if (stack.isEmpty()) return false;`.",
-            )
-        elif "NullPointerException" in stderr_text:
-            return ClassifiedError(
-                category=ErrorCategory.RUNTIME_EXCEPTION,
-                severity=ErrorSeverity.CRITICAL,
-                title="NullPointerException Dereference",
-                description="Attempted to access members on an uninitialized reference.",
-                evidence_snippet="java.lang.NullPointerException",
-                suggested_action="Initialize objects before calling methods on them.",
-            )
-        return None
-
 
 error_classifier = PracticalErrorClassifier()
-

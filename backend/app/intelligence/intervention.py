@@ -1,39 +1,35 @@
 """
-Intervention Selection Engine.
-Coordinates adaptive assistance decisions based on multidimensional cognitive evidence.
-Architected with explicit feature extraction ready for Contextual Bandit and DKT integration.
+Intervention Selection Engine (Web and Mobile Application Development).
+
+Coordinates adaptive scaffolding decisions based on multidimensional cognitive
+evidence and Web/Mobile concept states, while preserving ML/Team 3 boundaries.
 """
 
-from typing import Dict, Any, List, Optional
+from typing import Dict, Optional
 from pydantic import BaseModel, Field
-from app.intelligence.scaffolding import ScaffoldingLevel
+
 from app.intelligence.bkt import SkillType
 from app.intelligence.misconceptions import MisconceptionRecord, MisconceptionStatus
+from app.intelligence.scaffolding import ScaffoldingLevel
 
 
 class InterventionDecision(BaseModel):
     """Explainable cognitive intervention decision."""
+
     selected_level: ScaffoldingLevel
     intervention_type: str
     target_skill: str
     decision_rationale: str
     feature_vector: Dict[str, float] = Field(
         default_factory=dict,
-        description="Normalized cognitive context features for Contextual Bandit / DKT policies"
+        description="Normalized cognitive context features for adaptive policies",
     )
     suggested_action: str
 
 
 class AdaptiveInterventionSelector:
     """
-    Pedagogical decision policy engine.
-    Considers:
-      1. Current BKT mastery belief P(L_t)
-      2. Confirmed vs Candidate misconceptions
-      3. Number of attempts on current activity
-      4. Previous scaffolding level delivered
-      5. Historical independent success ratio
-      6. Prior intervention outcomes (efficacy feedback)
+    Pedagogical decision policy engine for Web and Mobile Application Development.
     """
 
     @classmethod
@@ -46,15 +42,12 @@ class AdaptiveInterventionSelector:
         independent_success_ratio: float,
         last_intervention_successful: Optional[bool] = None,
         has_compilation_error: bool = False,
+        target_concept_id: Optional[str] = None,
     ) -> InterventionDecision:
-        """
-        Determines the optimal scaffolding level and intervention strategy.
-        Decision logic is 100% explainable and deterministic.
-        """
-        # Feature representation for Contextual Bandit (e.g. LinUCB state context)
+        """Determines the optimal scaffolding level and intervention strategy."""
         avg_mastery = sum(skill_mastery.values()) / len(skill_mastery) if skill_mastery else 0.20
-        underflow_mastery = skill_mastery.get(SkillType.STACK_UNDERFLOW.value, 0.20)
-        parentheses_mastery = skill_mastery.get(SkillType.PARENTHESES_VALIDATION.value, 0.20)
+        dom_mastery = skill_mastery.get(SkillType.DOM_MANIPULATION.value, 0.20)
+        event_mastery = skill_mastery.get(SkillType.EVENT_HANDLING.value, 0.20)
 
         confirmed_misconceptions = [
             m for m in misconception_history.values()
@@ -63,87 +56,96 @@ class AdaptiveInterventionSelector:
 
         feature_vector = {
             "avg_mastery": round(avg_mastery, 3),
-            "underflow_mastery": round(underflow_mastery, 3),
-            "parentheses_mastery": round(parentheses_mastery, 3),
+            "dom_mastery": round(dom_mastery, 3),
+            "event_mastery": round(event_mastery, 3),
             "attempt_count": float(activity_attempt_count),
             "scaffolding_level": float(current_scaffolding_level),
             "independent_ratio": round(independent_success_ratio, 3),
             "confirmed_misc_count": float(len(confirmed_misconceptions)),
         }
 
+        default_concept = target_concept_id or SkillType.HTML_FORMS.value
+
         # Rule 1: First Attempt -> Encourage Independent Problem-Solving (L0)
         if activity_attempt_count <= 1 and not has_compilation_error:
             return InterventionDecision(
                 selected_level=ScaffoldingLevel.L0_INDEPENDENT,
                 intervention_type="independent_challenge",
-                target_skill=SkillType.STACK_CONCEPTUAL.value,
-                decision_rationale="Initial attempt. Preserve pristine challenge to evaluate independent cognitive transfer.",
+                target_skill=default_concept,
+                decision_rationale="Initial attempt. Preserve unassisted problem-solving to evaluate independent mastery.",
                 feature_vector=feature_vector,
-                suggested_action="Attempt the problem independently using your own algorithm design.",
+                suggested_action="Attempt the Web/Mobile task independently before requesting hints.",
             )
 
-        # Rule 2: Compilation Block -> Syntax & Type Guidance (L1/L2)
+        # Rule 2: Syntax / Validation Block -> Targeted Hint (L2)
         if has_compilation_error:
             return InterventionDecision(
                 selected_level=ScaffoldingLevel.L2_TARGETED_HINT,
                 intervention_type="syntax_remediation",
-                target_skill=SkillType.STACK_JAVA_IMPL.value,
-                decision_rationale="Compilation failure blocks logic evaluation. Deliver targeted hint on Java Stack imports and types.",
+                target_skill=target_concept_id or SkillType.JS_VARIABLES_FUNCTIONS.value,
+                decision_rationale="Syntax or structural validation failure blocks evaluation. Deliver targeted L2 hint.",
                 feature_vector=feature_vector,
-                suggested_action="Inspect generic wrapper types (e.g. Stack<Character>) and package imports.",
+                suggested_action="Inspect the validator/syntax error message, tag nesting, braces, and selectors.",
             )
 
-        # Rule 3: Confirmed Misconception + Prior Intervention Failed -> Escalate to Algorithm Guide (L3) or Skeleton (L4)
+        # Rule 3: Confirmed Misconception -> Escalate to L3/L4 based on prior efficacy
         if confirmed_misconceptions:
             most_severe = confirmed_misconceptions[0]
+            concept = (
+                most_severe.concept_id
+                if getattr(most_severe, "concept_id", "general") != "general"
+                else default_concept
+            )
             if last_intervention_successful is False and activity_attempt_count >= 3:
-                # Persistent impasse despite prior hint -> Escalate to L4 Partial Implementation
                 return InterventionDecision(
                     selected_level=ScaffoldingLevel.L4_PARTIAL_IMPL,
                     intervention_type="skeleton_remediation",
-                    target_skill=SkillType.STACK_UNDERFLOW.value if "EMPTY" in most_severe.rule_code else SkillType.PARENTHESES_VALIDATION.value,
+                    target_skill=concept,
                     decision_rationale=(
                         f"Persistent confirmed misconception '{most_severe.name}' observed across multiple attempts "
-                        f"and prior hint was unsuccessful. Escalating to L4 Partial Implementation skeleton."
-                    ),
-                    feature_vector=feature_vector,
-                    suggested_action=most_severe.suggested_remedy,
-                )
-            else:
-                # First or unescalated confirmed misconception -> Deliver Targeted L2 or L3
-                target_level = ScaffoldingLevel.L3_ALGORITHM_GUIDE if activity_attempt_count >= 2 else ScaffoldingLevel.L2_TARGETED_HINT
-                return InterventionDecision(
-                    selected_level=target_level,
-                    intervention_type="targeted_misconception_remediation",
-                    target_skill=SkillType.PARENTHESES_VALIDATION.value,
-                    decision_rationale=(
-                        f"Confirmed cognitive bug '{most_severe.name}' detected with corroborating evidence. "
-                        f"Serving {target_level.name} to guide invariant correction."
+                        "and prior hint was unsuccessful. Escalating to L4 Partial Implementation skeleton."
                     ),
                     feature_vector=feature_vector,
                     suggested_action=most_severe.suggested_remedy,
                 )
 
-        # Rule 4: High Mastery Learner (p_known >= 0.70) with Mistake -> Gentle Conceptual Prompt (L1)
+            target_level = (
+                ScaffoldingLevel.L3_ALGORITHM_GUIDE
+                if activity_attempt_count >= 2
+                else ScaffoldingLevel.L2_TARGETED_HINT
+            )
+            return InterventionDecision(
+                selected_level=target_level,
+                intervention_type="targeted_misconception_remediation",
+                target_skill=concept,
+                decision_rationale=(
+                    f"Confirmed cognitive pattern '{most_severe.name}' detected with corroborating evidence. "
+                    f"Serving {target_level.name} to guide correction."
+                ),
+                feature_vector=feature_vector,
+                suggested_action=most_severe.suggested_remedy,
+            )
+
+        # Rule 4: High Mastery Learner with Mistake -> Gentle Conceptual Prompt (L1)
         if avg_mastery >= 0.70:
             return InterventionDecision(
                 selected_level=ScaffoldingLevel.L1_CONCEPTUAL_PROMPT,
                 intervention_type="socratic_reflection",
-                target_skill=SkillType.STACK_CONCEPTUAL.value,
+                target_skill=default_concept,
                 decision_rationale="High learner mastery belief. Deliver gentle L1 Socratic prompt to stimulate self-repair.",
                 feature_vector=feature_vector,
-                suggested_action="Reflect on the LIFO invariant and verify how your stack behaves on boundary cases.",
+                suggested_action="Review semantic structure, layout axes, or event/state edge cases.",
             )
 
-        # Rule 5: Low Mastery Learner (< 0.40) with Repeated Impasse (>= 4 attempts) -> L5 Worked Solution
+        # Rule 5: Low Mastery Learner with Repeated Impasse -> L5 Worked Solution
         if avg_mastery < 0.40 and activity_attempt_count >= 4 and last_intervention_successful is False:
             return InterventionDecision(
                 selected_level=ScaffoldingLevel.L5_WORKED_SOLUTION,
                 intervention_type="worked_example_demonstration",
-                target_skill=SkillType.PARENTHESES_VALIDATION.value,
-                decision_rationale="Severe cognitive impasse after 4+ failed attempts at low mastery. Present L5 Worked Solution.",
+                target_skill=default_concept,
+                decision_rationale="Persistent impasse after 4+ failed attempts at low mastery. Present L5 Worked Solution.",
                 feature_vector=feature_vector,
-                suggested_action="Study the complete reference implementation and trace its state transitions.",
+                suggested_action="Study the complete reference HTML/CSS/JS solution and trace each step.",
             )
 
         # Rule 6: Default Escalation by Attempt Count
@@ -151,21 +153,20 @@ class AdaptiveInterventionSelector:
             return InterventionDecision(
                 selected_level=ScaffoldingLevel.L2_TARGETED_HINT,
                 intervention_type="boundary_hint",
-                target_skill=SkillType.STACK_UNDERFLOW.value,
-                decision_rationale="Second attempt failure. Deliver targeted hint on boundary conditions and empty stack guards.",
+                target_skill=default_concept,
+                decision_rationale="Second attempt failure. Deliver targeted L2 hint on common web edge cases.",
                 feature_vector=feature_vector,
-                suggested_action="Check whether a closing bracket might be evaluated when the stack has no elements.",
+                suggested_action="Check selectors, required attributes, Flexbox alignment, or event.preventDefault().",
             )
-        else:
-            return InterventionDecision(
-                selected_level=ScaffoldingLevel.L3_ALGORITHM_GUIDE,
-                intervention_type="algorithmic_blueprint",
-                target_skill=SkillType.PARENTHESES_VALIDATION.value,
-                decision_rationale="Multiple attempt failure. Deliver step-by-step algorithmic pseudocode guidance.",
-                feature_vector=feature_vector,
-                suggested_action="Review the algorithmic loop invariants.",
-            )
+
+        return InterventionDecision(
+            selected_level=ScaffoldingLevel.L3_ALGORITHM_GUIDE,
+            intervention_type="step_by_step_blueprint",
+            target_skill=default_concept,
+            decision_rationale="Multiple attempt failures. Deliver step-by-step Web/Mobile blueprint.",
+            feature_vector=feature_vector,
+            suggested_action="Walk through the structural and event-handling steps sequentially.",
+        )
 
 
 intervention_selector = AdaptiveInterventionSelector()
-

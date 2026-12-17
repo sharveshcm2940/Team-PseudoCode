@@ -8,8 +8,8 @@ from pydantic import BaseModel, Field, ConfigDict
 
 class TopicBase(BaseModel):
     unit_id: int
-    code: str = Field(..., json_schema_extra={"example": "IT22301-U1-SLL"})
-    name: str = Field(..., json_schema_extra={"example": "Singly Linked List Reversal"})
+    code: str = Field(..., json_schema_extra={"example": "html_forms"})
+    name: str = Field(..., json_schema_extra={"example": "HTML Forms"})
     description: Optional[str] = None
     difficulty_level: str = Field(default="Intermediate", json_schema_extra={"example": "Intermediate"})
     order_index: int = 0

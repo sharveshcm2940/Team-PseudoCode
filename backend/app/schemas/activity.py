@@ -9,8 +9,8 @@ from pydantic import BaseModel, Field, ConfigDict
 
 class ActivityBase(BaseModel):
     topic_id: int
-    title: str = Field(..., json_schema_extra={"example": "Reverse Singly Linked List"})
-    slug: str = Field(..., json_schema_extra={"example": "reverse-singly-linked-list"})
+    title: str = Field(..., json_schema_extra={"example": "Accessible Registration Form"})
+    slug: str = Field(..., json_schema_extra={"example": "accessible-registration-form"})
     activity_type: str = Field(..., json_schema_extra={"example": "coding_exercise"})
     description_md: str
     difficulty: str = Field(default="Medium")

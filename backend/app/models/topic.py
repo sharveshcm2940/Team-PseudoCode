@@ -10,7 +10,7 @@ from app.core.database import Base
 
 class Topic(Base):
     """
-    Individual mathematical or algorithmic concept (e.g., 'Singly Linked List Reversal').
+    Individual pedagogical concept (e.g., 'html_forms', 'css_flexbox', 'dom_manipulation').
     Maintains separate skill tracking and prerequisite dependencies.
     """
 
@@ -18,7 +18,7 @@ class Topic(Base):
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     unit_id = Column(Integer, ForeignKey("units.id", ondelete="CASCADE"), nullable=False, index=True)
-    code = Column(String(60), unique=True, nullable=False, index=True)  # e.g., "IT22301-U1-SLL"
+    code = Column(String(60), unique=True, nullable=False, index=True)  # e.g., "html_forms"
     name = Column(String(150), nullable=False)
     description = Column(Text, nullable=True)
     difficulty_level = Column(String(20), default="Intermediate", nullable=False)  # Beginner, Intermediate, Advanced

@@ -1,5 +1,5 @@
 """
-Tutor Orchestration Service for IT22301 DSA Learning Platform.
+Tutor Orchestration Service for Web and Mobile Application Development Platform.
 Acts as the central conductor for contextual retrieval, LLM interaction,
 response validation, and pedagogical intervention logging.
 """
@@ -28,7 +28,7 @@ from app.core.logging import logger
 
 class TutorOrchestrator:
     """
-    Central orchestration service for AI-assisted DSA tutoring.
+    Central orchestration service for AI-assisted Web & Mobile tutoring.
     Ensures consistent context ingestion, guardrail enforcement, and intervention auditing.
     """
 
@@ -155,7 +155,7 @@ class TutorOrchestrator:
 
         return response
 
-    async def simplify_dsa_concept(
+    async def simplify_concept(
         self,
         request: ConceptSimplificationRequest,
         db: Optional[Session] = None,
@@ -174,6 +174,14 @@ class TutorOrchestrator:
             student_question=request.student_question,
             analogy_domain=request.target_analogy_domain or "everyday physical systems",
         )
+
+    async def simplify_dsa_concept(
+        self,
+        request: ConceptSimplificationRequest,
+        db: Optional[Session] = None,
+    ) -> TutorResponse:
+        """Compatibility alias for `simplify_concept`."""
+        return await self.simplify_concept(request=request, db=db)
 
     async def generate_targeted_practice(
         self,

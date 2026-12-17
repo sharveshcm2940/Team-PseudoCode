@@ -1,5 +1,5 @@
 """
-Google Gemini API Client for Intelligent DSA Tutoring.
+Google Gemini API Client for Web and Mobile Application Development Tutoring.
 Provides secure, server-side communication with Google Gemini API models.
 Handles timeouts, rate limits, network partitions, and unconfigured states gracefully.
 """

@@ -10,7 +10,7 @@ from app.core.database import Base
 
 class Unit(Base):
     """
-    Syllabus Unit (e.g. Unit 1: Linear Collections, Unit 2: Stacks and Queues).
+    Syllabus Unit (e.g. Module 1: Web Foundations and HTML5, Module 2: CSS3 Styling and Layout Systems).
     """
 
     __tablename__ = "units"

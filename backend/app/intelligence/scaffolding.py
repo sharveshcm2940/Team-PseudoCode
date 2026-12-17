@@ -1,26 +1,29 @@
 """
-Progressive Scaffolding Module.
-Implements the 6-Level Cognitive Scaffolding Spectrum (L0 to L5).
-Completely decoupled from external LLMs: delivers structured pedagogical assistance.
+Progressive Scaffolding Module (Web and Mobile Application Development).
+
+Implements the 6-Level Cognitive Scaffolding Spectrum (L0 to L5)
+for HTML5, CSS3, JavaScript, DOM manipulation, Event Handling, and Form Validation.
 """
 
 from enum import Enum
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
 from pydantic import BaseModel, Field
 
 
 class ScaffoldingLevel(int, Enum):
     """The 6 progressive cognitive scaffolding tiers."""
-    L0_INDEPENDENT = 0      # Independent attempt (Zero assistance, validates unassisted mastery)
-    L1_CONCEPTUAL_PROMPT = 1 # Conceptual prompt (High-level Socratic question & invariant reflection)
-    L2_TARGETED_HINT = 2     # Targeted hint (Pinpoints error category or boundary condition without code)
-    L3_ALGORITHM_GUIDE = 3   # Algorithm guidance (Pseudocode & step-by-step logic loop)
-    L4_PARTIAL_IMPL = 4      # Partial implementation (Code skeleton with targeted blanks)
-    L5_WORKED_SOLUTION = 5   # Worked solution (Complete reference code with line-by-line explanation)
+
+    L0_INDEPENDENT = 0       # Independent attempt (zero assistance)
+    L1_CONCEPTUAL_PROMPT = 1 # Conceptual prompt (Socratic reflection)
+    L2_TARGETED_HINT = 2     # Targeted hint (pinpoints edge case or rule)
+    L3_ALGORITHM_GUIDE = 3   # Structured step-by-step blueprint
+    L4_PARTIAL_IMPL = 4      # Partial HTML/CSS/JS skeleton with guided blanks
+    L5_WORKED_SOLUTION = 5   # Worked reference example with annotations
 
 
 class ScaffoldingPayload(BaseModel):
     """Delivered scaffolding content for a specific tier."""
+
     level: int = Field(..., ge=0, le=5)
     level_name: str
     pedagogical_intent: str
@@ -30,117 +33,98 @@ class ScaffoldingPayload(BaseModel):
     is_independent: bool = False
 
 
-# Curated, Deterministic Scaffolding Templates for Stack & Parentheses Validation
-STACK_PARENTHESES_SCAFFOLDS: Dict[ScaffoldingLevel, Dict[str, Any]] = {
+WEB_MOBILE_SCAFFOLDS: Dict[ScaffoldingLevel, Dict[str, Any]] = {
     ScaffoldingLevel.L0_INDEPENDENT: {
         "level_name": "L0 - Independent Attempt",
-        "intent": "Unassisted problem-solving to measure true independent latent mastery.",
-        "prompt": "Solve the problem using your own algorithmic logic without hints. All test results will feed into your independent mastery metrics.",
+        "intent": "Unassisted problem-solving to measure true independent mastery.",
+        "prompt": "Solve the Web/Mobile task independently without hints so your mastery estimate reflects unassisted skill.",
         "code_template": None,
         "pseudocode": None,
         "is_independent": True,
     },
     ScaffoldingLevel.L1_CONCEPTUAL_PROMPT: {
         "level_name": "L1 - Conceptual Prompt",
-        "intent": "Encourages reflection on core invariants and LIFO data structure properties.",
-        "prompt": "Reflect on how brackets nest. What relationship must exist between the most recently opened bracket and the first closing bracket encountered? What property of a Stack data structure matches this behavior?",
+        "intent": "Encourages reflection on web standards, DOM state, or layout axes before coding.",
+        "prompt": "Reflect on the underlying web concept: which HTML elements, CSS layout axes, or DOM event flow rules govern the expected behavior here?",
         "code_template": None,
         "pseudocode": None,
         "is_independent": False,
     },
     ScaffoldingLevel.L2_TARGETED_HINT: {
         "level_name": "L2 - Targeted Hint",
-        "intent": "Pinpoints the specific edge case or boundary condition without giving away code.",
-        "prompt": "Consider two boundary hazards: 1) What happens if the very first character in the string is a closing bracket like ']'? 2) What should happen if the loop completes but opening brackets remain unclosed on the stack (e.g. '(((')?",
+        "intent": "Pinpoints common web pitfalls without giving away complete code.",
+        "prompt": "Check two common pitfalls: 1) Are element selectors, `for`/`id` pairs, or Flexbox main/cross axes aligned as intended? 2) Are form submissions calling `event.preventDefault()` and updating `textContent` safely?",
         "code_template": None,
         "pseudocode": None,
         "is_independent": False,
     },
     ScaffoldingLevel.L3_ALGORITHM_GUIDE: {
-        "level_name": "L3 - Algorithm Guidance",
-        "intent": "Presents structured algorithmic pseudocode describing the state transitions.",
-        "prompt": "Follow this algorithmic blueprint:\n1. Initialize an empty stack of characters.\n2. Iterate through each character `c` in the string:\n   a. If `c` is '(', '{', or '[', push onto the stack.\n   b. Otherwise (`c` is closing):\n      - If stack is empty, return false immediately.\n      - Pop the top character `top`.\n      - If `top` does not match `c`'s opening pair, return false.\n3. After the loop, return true ONLY if the stack is completely empty.",
+        "level_name": "L3 - Step-by-Step Blueprint",
+        "intent": "Presents structured implementation steps for a web interaction.",
+        "prompt": (
+            "Follow this Web/Mobile implementation blueprint:\n"
+            "1. Structure semantic HTML with explicit `<label for='...'>` and `name` attributes.\n"
+            "2. Select the target DOM element (`querySelector` / `getElementById`) and verify it is not `null`.\n"
+            "3. Attach the event listener using a function reference (`addEventListener('submit', handler)`).\n"
+            "4. Call `event.preventDefault()`, validate inputs, and display feedback using `textContent`."
+        ),
         "code_template": None,
         "pseudocode": (
-            "function isValid(s):\n"
-            "    stack = new Stack()\n"
-            "    for each char c in s:\n"
-            "        if c in ['(', '{', '[']:\n"
-            "            stack.push(c)\n"
-            "        else:\n"
-            "            if stack.isEmpty(): return false\n"
-            "            top = stack.pop()\n"
-            "            if not matches(top, c): return false\n"
-            "    return stack.isEmpty()\n"
+            "1. form = document.querySelector('#signup-form')\n"
+            "2. form.addEventListener('submit', (event) => {\n"
+            "       event.preventDefault()\n"
+            "       if (!isValidInput(input.value)) status.textContent = 'Invalid input'\n"
+            "   })"
         ),
         "is_independent": False,
     },
     ScaffoldingLevel.L4_PARTIAL_IMPL: {
         "level_name": "L4 - Partial Implementation",
-        "intent": "Provides a scaffolded Java code skeleton with guided blanks for student completion.",
-        "prompt": "Complete the missing logic inside the provided Java template, paying special attention to the empty stack check and terminal return value.",
+        "intent": "Provides a scaffolded HTML/JS skeleton with guided blanks.",
+        "prompt": "Complete the TODO sections in the HTML/JavaScript skeleton below.",
         "code_template": (
-            "import java.util.Stack;\n\n"
-            "class Solution {\n"
-            "    public boolean isValid(String s) {\n"
-            "        Stack<Character> stack = new Stack<>();\n"
-            "        \n"
-            "        for (char c : s.toCharArray()) {\n"
-            "            if (c == '(' || c == '{' || c == '[') {\n"
-            "                stack.push(c);\n"
-            "            } else {\n"
-            "                // 1. Guard against empty stack underflow\n"
-            "                if (stack.isEmpty()) {\n"
-            "                    return false;\n"
-            "                }\n"
-            "                // 2. Pop and verify matching bracket pairs\n"
-            "                char top = stack.pop();\n"
-            "                if ((c == ')' && top != '(') ||\n"
-            "                    (c == '}' && top != '{') ||\n"
-            "                    (c == ']' && top != '[')) {\n"
-            "                    return false;\n"
-            "                }\n"
-            "            }\n"
-            "        }\n"
-            "        // 3. Return true only if no unclosed brackets remain\n"
-            "        return stack.isEmpty();\n"
-            "    }\n"
-            "}\n"
+            "<form id=\"signup-form\" action=\"/register\" method=\"post\">\n"
+            "  <label for=\"email\">Email</label>\n"
+            "  <input id=\"email\" name=\"email\" type=\"email\" required>\n"
+            "  <p id=\"email-error\"></p>\n"
+            "  <button type=\"submit\">Register</button>\n"
+            "</form>\n"
+            "<script>\n"
+            "const form = document.querySelector('#signup-form');\n"
+            "form.addEventListener('submit', (event) => {\n"
+            "  // TODO: Prevent default page reload\n"
+            "  // TODO: Validate email value and set #email-error.textContent\n"
+            "});\n"
+            "</script>\n"
         ),
         "pseudocode": None,
         "is_independent": False,
     },
     ScaffoldingLevel.L5_WORKED_SOLUTION: {
         "level_name": "L5 - Worked Solution",
-        "intent": "Presents the complete reference solution with line-by-line pedagogical annotations.",
-        "prompt": "Study this complete, production-grade reference implementation. Note how the O(N) time and O(N) space bounds are respected, with full guard clauses against underflow.",
+        "intent": "Presents a complete Web/Mobile reference example with explanations.",
+        "prompt": "Review this complete accessible form and validation handler, noting how semantic HTML, `preventDefault()`, and safe `textContent` updates work together.",
         "code_template": (
-            "import java.util.Stack;\n\n"
-            "class Solution {\n"
-            "    public boolean isValid(String s) {\n"
-            "        // Quick edge-case optimization: odd-length strings cannot be balanced\n"
-            "        if (s == null || s.length() % 2 != 0) {\n"
-            "            return false;\n"
-            "        }\n"
-            "        \n"
-            "        Stack<Character> stack = new Stack<>();\n"
-            "        for (int i = 0; i < s.length(); i++) {\n"
-            "            char c = s.charAt(i);\n"
-            "            if (c == '(' || c == '{' || c == '[') {\n"
-            "                stack.push(c);\n"
-            "            } else {\n"
-            "                // Underflow check: closing bracket with empty stack\n"
-            "                if (stack.isEmpty()) return false;\n"
-            "                char top = stack.pop();\n"
-            "                if (c == ')' && top != '(') return false;\n"
-            "                if (c == '}' && top != '{') return false;\n"
-            "                if (c == ']' && top != '[') return false;\n"
-            "            }\n"
-            "        }\n"
-            "        // If open brackets remain unclosed, string is invalid\n"
-            "        return stack.isEmpty();\n"
-            "    }\n"
-            "}\n"
+            "<form id=\"signup-form\" action=\"/register\" method=\"post\">\n"
+            "  <label for=\"email\">Email</label>\n"
+            "  <input id=\"email\" name=\"email\" type=\"email\" required>\n"
+            "  <p id=\"email-error\" role=\"alert\"></p>\n"
+            "  <button type=\"submit\">Register</button>\n"
+            "</form>\n"
+            "<script>\n"
+            "const form = document.querySelector('#signup-form');\n"
+            "const emailInput = document.getElementById('email');\n"
+            "const errorEl = document.getElementById('email-error');\n\n"
+            "form.addEventListener('submit', (event) => {\n"
+            "  event.preventDefault();\n"
+            "  const value = emailInput.value.trim();\n"
+            "  if (!value.includes('@') || !value.includes('.')) {\n"
+            "    errorEl.textContent = 'Please enter a valid email address.';\n"
+            "    return;\n"
+            "  }\n"
+            "  errorEl.textContent = '';\n"
+            "});\n"
+            "</script>\n"
         ),
         "pseudocode": None,
         "is_independent": False,
@@ -150,14 +134,16 @@ STACK_PARENTHESES_SCAFFOLDS: Dict[ScaffoldingLevel, Dict[str, Any]] = {
 
 class ProgressiveScaffoldingEngine:
     """
-    Coordinates delivery of the 6-Level Scaffolding Spectrum.
-    Ensures that assistance is systematically progressive and calibrated to student need.
+    Coordinates delivery of the 6-Level Scaffolding Spectrum for Web and Mobile
+    Application Development.
     """
 
     @classmethod
     def get_scaffolding(cls, level: ScaffoldingLevel) -> ScaffoldingPayload:
         """Retrieves verified scaffolding content for a specified level."""
-        data = STACK_PARENTHESES_SCAFFOLDS.get(level, STACK_PARENTHESES_SCAFFOLDS[ScaffoldingLevel.L1_CONCEPTUAL_PROMPT])
+        data = WEB_MOBILE_SCAFFOLDS.get(
+            level, WEB_MOBILE_SCAFFOLDS[ScaffoldingLevel.L1_CONCEPTUAL_PROMPT]
+        )
         return ScaffoldingPayload(
             level=level.value,
             level_name=data["level_name"],
@@ -167,6 +153,39 @@ class ProgressiveScaffoldingEngine:
             pseudocode=data.get("pseudocode"),
             is_independent=data.get("is_independent", False),
         )
+
+    @classmethod
+    async def get_scaffolding_hint(
+        cls,
+        tier: int,
+        problem_title: str,
+        problem_description: str,
+        student_code: str,
+        fallback_content: Optional[Dict[str, str]] = None,
+        error_context: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Compatibility helper for the `/tutoring/scaffold` route."""
+        clamped = min(max(int(tier or 1), 1), 4)
+        level_enum = ScaffoldingLevel(clamped)
+        scaffold = cls.get_scaffolding(level_enum)
+        fallback_key = f"tier_{clamped}"
+        hint_text = (
+            fallback_content.get(fallback_key)
+            if fallback_content and fallback_key in fallback_content
+            else scaffold.prompt_text
+        )
+        if error_context:
+            hint_text = f"{hint_text}\n\nContext observed: {error_context}"
+
+        return {
+            "level": clamped,
+            "title": f"{scaffold.level_name}: {problem_title}",
+            "hint_text": hint_text,
+            "code_template": scaffold.code_template,
+            "code_snippet": scaffold.code_template,
+            "is_llm_generated": False,
+            "pedagogical_strategy": scaffold.pedagogical_intent,
+        }
 
 
 scaffolding_engine = ProgressiveScaffoldingEngine()

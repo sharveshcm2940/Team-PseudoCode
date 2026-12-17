@@ -15,13 +15,13 @@ def utc_now():
 
 class Subject(Base):
     """
-    Curriculum Subject or Course (e.g., IT22301 - Data Structures and Algorithms).
+    Curriculum Subject or Course (e.g., web_mobile_app_dev - Web and Mobile Application Development).
     """
 
     __tablename__ = "subjects"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    code = Column(String(50), unique=True, nullable=False, index=True)  # e.g., "IT22301"
+    code = Column(String(50), unique=True, nullable=False, index=True)  # e.g., "web_mobile_app_dev"
     name = Column(String(150), nullable=False)
     description = Column(Text, nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)

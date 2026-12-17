@@ -1,19 +1,17 @@
 """
-Adaptive Intervention Selector.
-Determines optimal pedagogical intervention based on student mastery level, attempt streak, and diagnostics.
+Adaptive Intervention Selector (Execution Route Helper).
+
+Delegates category prioritization to `ml_models.intervention.intervention_selector`
+for Web and Mobile Application Development without duplicating DSA logic.
 """
 
-from typing import Dict, Any, List
+from typing import Any, Dict, List
+
+from ml_models.intervention import intervention_selector as ml_intervention_selector
 
 
 class AdaptiveInterventionSelector:
-    """
-    Selects the most suitable cognitive intervention.
-    Maps student state to pedagogical strategies:
-      - High mastery (>= 0.70) + First failure: Mild Tier 1 hint (invariants)
-      - Medium mastery (0.40 - 0.70) + Repeated failure: Tier 2 algorithmic pseudocode
-      - Low mastery (< 0.40) or repeated errors (>= 3): Tier 3 dry run trace or Tier 4 skeleton
-    """
+    """Selects recommended scaffolding tier and pedagogical priority for execution routes."""
 
     @classmethod
     def select_intervention(
@@ -24,51 +22,58 @@ class AdaptiveInterventionSelector:
         has_runtime_error: bool,
         misconceptions: List[Dict[str, Any]],
     ) -> Dict[str, Any]:
-        """
-        Calculates recommended scaffolding tier and pedagogical action.
-        """
-        # Scenario A: Compilation error dominates
+        top_category = (
+            misconceptions[0].get("category")
+            if misconceptions and isinstance(misconceptions[0], dict)
+            else None
+        )
+        ml_rec = ml_intervention_selector.select(
+            mastery_probability=max(0.0, min(1.0, float(p_known))),
+            error_category=top_category,
+            repeated_errors=max(0, int(consecutive_failures)),
+        )
+
         if has_compilation_error:
             return {
                 "recommended_tier": 1,
-                "strategy": "Syntax & Interface Correction",
-                "trigger_reason": "Compilation Failure",
-                "message": "Focus on the compiler diagnostic first before adjusting the core algorithm.",
+                "strategy": "Syntax & Structural Correction",
+                "trigger_reason": "Validation or Syntax Failure",
+                "message": "Resolve HTML/CSS/JavaScript syntax or structural errors first.",
+                "ml_priority": ml_rec.priority,
             }
 
-        # Scenario B: Critical runtime misconception diagnosed (e.g. infinite recursion, null pointer)
         critical_misconceptions = [m for m in misconceptions if m.get("severity") == "Critical"]
         if critical_misconceptions:
             return {
                 "recommended_tier": 2,
-                "strategy": "Targeted Bug Remediation",
+                "strategy": "Targeted Web/Mobile Remediation",
                 "trigger_reason": f"Diagnosed {critical_misconceptions[0]['name']}",
                 "message": critical_misconceptions[0]["suggested_remedy"],
+                "ml_priority": ml_rec.priority,
             }
 
-        # Scenario C: Struggling student with repeated failures (3+ attempts)
         if consecutive_failures >= 3:
             return {
                 "recommended_tier": 3 if p_known > 0.3 else 4,
-                "strategy": "Concrete Trace & Scaffolding",
+                "strategy": "Step-by-Step Blueprint & Skeleton",
                 "trigger_reason": "Persistent Impasse (3+ incorrect attempts)",
-                "message": "Step through execution states or review the scaffolded logic skeleton.",
+                "message": ml_rec.reason,
+                "ml_priority": ml_rec.priority,
             }
 
-        # Scenario D: Second failure
         if consecutive_failures == 2:
             return {
                 "recommended_tier": 2,
-                "strategy": "Algorithmic Invariant Check",
+                "strategy": "Targeted Concept Check",
                 "trigger_reason": "Second incorrect attempt",
-                "message": "Revisit the pseudocode loop invariants and pointer movements.",
+                "message": "Check selectors, form attributes, CSS Flexbox axes, or event handling logic.",
+                "ml_priority": ml_rec.priority,
             }
 
-        # Scenario E: First failure or exploratory attempt
         return {
             "recommended_tier": 1,
             "strategy": "Reflective Prompting",
-            "trigger_reason": "Initial test case discrepancy",
-            "message": "Consider the edge case boundaries (empty collection, single element, negative keys).",
+            "trigger_reason": "Initial test case discrepancy" if not has_runtime_error else "Runtime discrepancy",
+            "message": "Review the expected web behavior and edge cases (empty input, missing elements, validation).",
+            "ml_priority": ml_rec.priority,
         }
-

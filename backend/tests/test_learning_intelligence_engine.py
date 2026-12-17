@@ -1,65 +1,41 @@
 """
-Comprehensive Unit Test Suite for the Learning Intelligence Engine.
-Tests all 7 components:
-1. Bayesian Knowledge Tracing (4 distinct skills)
-2. Practical Error Classification
+Comprehensive Unit Test Suite for the Web & Mobile Learning Intelligence Engine.
+Tests backend adapters delegating to `ml_models`:
+1. Bayesian Knowledge Tracing (6 Web & Mobile MVP concepts)
+2. Practical Error Classification (HTML, CSS, JS, DOM, Events, SQL, Security)
 3. Cognitive Misconception Diagnosis (Candidate vs Confirmed thresholding)
 4. 6-Level Progressive Scaffolding (L0 to L5)
-5. Adaptive Intervention Selection (Multi-factor explainability)
+5. Adaptive Intervention Selection
 6. Learner State Management (Decoupled from LLMs)
 7. Intervention Outcome Logging & Bandit Reward Signals
 """
 
-import pytest
-from app.intelligence.bkt import (
-    BayesianKnowledgeTracer,
-    SkillType,
-    SkillParameters,
-    bkt_engine,
-)
-from app.intelligence.error_classifier import (
-    PracticalErrorClassifier,
-    ErrorCategory,
-    ErrorSeverity,
-    error_classifier,
-)
+from app.intelligence.bkt import BayesianKnowledgeTracer, SkillType, bkt_engine
+from app.intelligence.error_classifier import ErrorCategory, ErrorSeverity, error_classifier
+from app.intelligence.intervention import intervention_selector
 from app.intelligence.misconceptions import (
-    CognitiveMisconceptionDiagnoser,
+    MisconceptionRecord,
     MisconceptionStatus,
     misconception_diagnoser,
 )
-from app.intelligence.scaffolding import (
-    ProgressiveScaffoldingEngine,
-    ScaffoldingLevel,
-    scaffolding_engine,
-)
-from app.intelligence.intervention import (
-    AdaptiveInterventionSelector,
-    InterventionDecision,
-    intervention_selector,
-)
-from app.intelligence.state_manager import (
-    LearnerStateManager,
-    learner_state_manager,
-)
-from app.intelligence.outcome_logger import (
-    InterventionOutcomeLogger,
-    InterventionLifecycleRecord,
-    outcome_logger,
-)
+from app.intelligence.outcome_logger import InterventionLifecycleRecord, outcome_logger
+from app.intelligence.scaffolding import ScaffoldingLevel, scaffolding_engine
+from app.intelligence.state_manager import learner_state_manager
 
 
 # ==============================================================================
 # 1. BAYESIAN KNOWLEDGE TRACING (BKT) TESTS
 # ==============================================================================
 
-def test_bkt_all_four_distinct_skills_registered():
-    """Verify that all 4 required skills exist with distinct calibrated parameters."""
+def test_bkt_all_six_mvp_concepts_registered():
+    """Verify all 6 Web & Mobile MVP concepts exist with valid parameters."""
     skills = [
-        SkillType.STACK_CONCEPTUAL,
-        SkillType.STACK_JAVA_IMPL,
-        SkillType.STACK_UNDERFLOW,
-        SkillType.PARENTHESES_VALIDATION,
+        SkillType.HTML_FORMS,
+        SkillType.CSS_FLEXBOX,
+        SkillType.JS_VARIABLES_FUNCTIONS,
+        SkillType.DOM_MANIPULATION,
+        SkillType.EVENT_HANDLING,
+        SkillType.FORM_VALIDATION,
     ]
     for s in skills:
         params = bkt_engine.get_skill_params(s)
@@ -71,10 +47,9 @@ def test_bkt_all_four_distinct_skills_registered():
 
 
 def test_bkt_correct_answer_updates():
-    """Correct answers must increase cognitive mastery belief strictly via Bayesian equations."""
     tracer = BayesianKnowledgeTracer()
-    prior = 0.20
-    result = tracer.update_skill(SkillType.STACK_UNDERFLOW, prior, is_correct=True)
+    prior = 0.25
+    result = tracer.update_skill(SkillType.HTML_FORMS, prior, is_correct=True)
 
     assert result.next_prior_p_known > prior
     assert result.posterior_p_known > prior
@@ -83,77 +58,64 @@ def test_bkt_correct_answer_updates():
 
 
 def test_bkt_incorrect_answer_updates():
-    """Incorrect answers must dampen cognitive mastery belief."""
     tracer = BayesianKnowledgeTracer()
     prior = 0.60
-    result = tracer.update_skill(SkillType.PARENTHESES_VALIDATION, prior, is_correct=False)
+    result = tracer.update_skill(SkillType.CSS_FLEXBOX, prior, is_correct=False)
 
     assert result.posterior_p_known < prior
     assert result.is_correct is False
 
 
 def test_bkt_multi_skill_independence():
-    """Updating one skill does not artificially contaminate or collapse another skill."""
     tracer = BayesianKnowledgeTracer()
     current_skills = {
-        SkillType.STACK_JAVA_IMPL: 0.20,
-        SkillType.STACK_UNDERFLOW: 0.20,
+        SkillType.HTML_FORMS: 0.25,
+        SkillType.CSS_FLEXBOX: 0.20,
     }
     evidence = {
-        SkillType.STACK_JAVA_IMPL: True,   # Compilation succeeded
-        SkillType.STACK_UNDERFLOW: False,  # Runtime empty stack failure
+        SkillType.HTML_FORMS: True,
+        SkillType.CSS_FLEXBOX: False,
     }
     updates = tracer.update_multi_skill(current_skills, evidence)
 
-    assert updates[SkillType.STACK_JAVA_IMPL.value].next_prior_p_known > 0.20
-    assert updates[SkillType.STACK_UNDERFLOW.value].posterior_p_known < 0.20
+    assert updates[SkillType.HTML_FORMS.value].next_prior_p_known > 0.25
+    assert updates[SkillType.CSS_FLEXBOX.value].posterior_p_known < 0.20
 
 
 # ==============================================================================
 # 2. PRACTICAL ERROR CLASSIFICATION TESTS
 # ==============================================================================
 
-def test_classify_empty_stack_access():
-    """Detects underflow when pop() is called on empty stack."""
-    failures = [{
-        "input": '"]"',
-        "expected": "false",
-        "actual": None,
-        "error": "java.util.EmptyStackException",
-    }]
+def test_classify_html_missing_label():
+    failures = [{"input": "<input id='email'>", "error": "Missing form label for email input"}]
     errors = error_classifier.classify_execution(
-        code="stack.pop();",
-        stderr="Exception: java.util.EmptyStackException",
+        code="<form><input id='email' name='email'></form>",
         test_failures=failures,
+        technology="html",
     )
     categories = [e.category for e in errors]
-    assert ErrorCategory.EMPTY_STACK_ACCESS in categories
+    assert ErrorCategory.HTML_ACCESSIBILITY in categories
 
 
-def test_classify_nested_bracket_order():
-    """Detects invalid bracket nesting order failures (e.g. '([)]')."""
-    failures = [{
-        "input": '"([)]"',
-        "expected": "false",
-        "actual": "true",
-    }]
+def test_classify_css_flexbox_axis():
+    failures = [{"input": ".nav", "error": "Flexbox main-axis vs cross-axis confusion"}]
     errors = error_classifier.classify_execution(
-        code="...",
+        code=".nav { display: flex; }",
         test_failures=failures,
+        technology="css",
     )
     categories = [e.category for e in errors]
-    assert ErrorCategory.NESTED_BRACKET in categories
+    assert ErrorCategory.CSS_FLEXBOX in categories
 
 
-def test_classify_compilation_error():
-    """Detects Java compilation issues such as unresolved symbol or generic types."""
-    compile_err = "Solution.java:5: error: cannot find symbol class Stack"
+def test_classify_js_syntax_error():
     errors = error_classifier.classify_execution(
-        code="Stack<Character> s;",
-        compile_output=compile_err,
+        code="function test() {",
+        stderr="SyntaxError: Unexpected end of input",
+        technology="javascript",
     )
     assert len(errors) >= 1
-    assert errors[0].category == ErrorCategory.COMPILATION
+    assert errors[0].category == ErrorCategory.JS_SYNTAX
     assert errors[0].severity == ErrorSeverity.CRITICAL
 
 
@@ -162,35 +124,28 @@ def test_classify_compilation_error():
 # ==============================================================================
 
 def test_single_error_is_never_confirmed_misconception():
-    """
-    CRITICAL REQUIREMENT: A single error MUST remain a Candidate,
-    and is NEVER treated as a Confirmed Misconception until corroborating evidence is seen.
-    """
-    failures = [{"input": '"]"', "expected": "false", "actual": None, "error": "EmptyStackException"}]
-    errors = error_classifier.classify_execution(code="stack.pop();", test_failures=failures)
+    """A single error MUST remain a Candidate, never Confirmed."""
+    failures = [{"input": ".nav", "error": "Flexbox main-axis vs cross-axis confusion"}]
+    errors = error_classifier.classify_execution(code=".nav {}", test_failures=failures, technology="css")
 
     history = misconception_diagnoser.evaluate_errors(classified_errors=errors)
-    record = history.get("MISC-EMPTY-POP")
+    record = history.get("CSS_FLEXBOX_AXIS")
 
     assert record is not None
     assert record.observation_count == 1
-    # MUST be candidate, NOT confirmed!
     assert record.status == MisconceptionStatus.CANDIDATE
 
 
 def test_repeated_error_promotes_to_confirmed_misconception():
-    """When an error is repeated across attempts (count >= 2), it is promoted to Confirmed."""
-    failures = [{"input": '"]"', "expected": "false", "actual": None, "error": "EmptyStackException"}]
-    errors = error_classifier.classify_execution(code="stack.pop();", test_failures=failures)
+    """When an error repeats across attempts (count >= 2), it is promoted to Confirmed."""
+    failures = [{"input": ".nav", "error": "Flexbox main-axis vs cross-axis confusion"}]
+    errors = error_classifier.classify_execution(code=".nav {}", test_failures=failures, technology="css")
 
-    # 1st attempt: candidate
     history = misconception_diagnoser.evaluate_errors(classified_errors=errors)
-    assert history["MISC-EMPTY-POP"].status == MisconceptionStatus.CANDIDATE
+    assert history["CSS_FLEXBOX_AXIS"].status == MisconceptionStatus.CANDIDATE
 
-    # 2nd attempt with same cognitive slip: corroborating evidence promotes to confirmed!
     history = misconception_diagnoser.evaluate_errors(classified_errors=errors, existing_history=history)
-    record = history["MISC-EMPTY-POP"]
-
+    record = history["CSS_FLEXBOX_AXIS"]
     assert record.observation_count == 2
     assert record.status == MisconceptionStatus.CONFIRMED
 
@@ -200,7 +155,6 @@ def test_repeated_error_promotes_to_confirmed_misconception():
 # ==============================================================================
 
 def test_six_levels_of_scaffolding():
-    """Verify all 6 scaffolding tiers (L0 to L5) produce calibrated pedagogical content."""
     levels = [
         (ScaffoldingLevel.L0_INDEPENDENT, "L0", True),
         (ScaffoldingLevel.L1_CONCEPTUAL_PROMPT, "L1", False),
@@ -217,14 +171,12 @@ def test_six_levels_of_scaffolding():
         assert len(scaffold.prompt_text) > 20
         assert scaffold.is_independent == is_indep
 
-        # L3 must contain pseudocode
         if lvl == ScaffoldingLevel.L3_ALGORITHM_GUIDE:
             assert scaffold.pseudocode is not None
 
-        # L4 and L5 must contain code templates
         if lvl in (ScaffoldingLevel.L4_PARTIAL_IMPL, ScaffoldingLevel.L5_WORKED_SOLUTION):
             assert scaffold.code_template is not None
-            assert "class Solution" in scaffold.code_template
+            assert "<form" in scaffold.code_template
 
 
 # ==============================================================================
@@ -232,44 +184,43 @@ def test_six_levels_of_scaffolding():
 # ==============================================================================
 
 def test_intervention_preserves_initial_independent_attempt():
-    """Attempt 1 without compiler error must present L0 Independent attempt."""
     decision = intervention_selector.select_intervention(
-        skill_mastery={"stack_conceptual": 0.20},
+        skill_mastery={"html_forms": 0.25},
         misconception_history={},
         activity_attempt_count=1,
         current_scaffolding_level=0,
         independent_success_ratio=0.5,
+        target_concept_id="html_forms",
     )
     assert decision.selected_level == ScaffoldingLevel.L0_INDEPENDENT
-    assert "independent" in decision.decision_rationale.lower()
+    assert "unassisted" in decision.decision_rationale.lower()
 
 
 def test_intervention_escalates_on_persistent_confirmed_misconception():
-    """When a confirmed misconception persists after prior failure, escalate to L4 Partial Implementation."""
-    # Create a confirmed misconception
-    from app.intelligence.misconceptions import MisconceptionRecord
     confirmed_misc = {
-        "MISC-EMPTY-POP": MisconceptionRecord(
-            rule_code="MISC-EMPTY-POP",
-            name="Eager Popping on Empty Stack",
+        "CSS_FLEXBOX_AXIS": MisconceptionRecord(
+            rule_code="CSS_FLEXBOX_AXIS",
+            name="Flexbox main-axis versus cross-axis confusion",
+            concept_id="css_flexbox",
             status=MisconceptionStatus.CONFIRMED,
             observation_count=2,
-            explanation="Omitted empty stack check",
-            suggested_remedy="Check isEmpty()",
+            explanation="justify-content and align-items axes confused.",
+            suggested_remedy="Check flex-direction before setting justify-content/align-items.",
         )
     }
 
     decision = intervention_selector.select_intervention(
-        skill_mastery={"stack_underflow": 0.15},
+        skill_mastery={"css_flexbox": 0.15},
         misconception_history=confirmed_misc,
         activity_attempt_count=3,
         current_scaffolding_level=2,
         independent_success_ratio=0.2,
-        last_intervention_successful=False,  # Prior hint did not help
+        last_intervention_successful=False,
+        target_concept_id="css_flexbox",
     )
 
     assert decision.selected_level == ScaffoldingLevel.L4_PARTIAL_IMPL
-    assert "confirmed misconception" in decision.decision_rationale.lower()
+    assert decision.target_skill == "css_flexbox"
     assert decision.feature_vector["confirmed_misc_count"] == 1.0
 
 
@@ -278,25 +229,25 @@ def test_intervention_escalates_on_persistent_confirmed_misconception():
 # ==============================================================================
 
 def test_state_manager_evaluates_evidence_without_llm():
-    """Verify that state updates are driven by test evidence and BKT mathematics, not LLM scores."""
     state = learner_state_manager.initialize_state(student_id=42)
-    assert len(state.skills) == 4
+    assert len(state.skills) == 6
 
-    # Simulate submission with empty stack access
     result = learner_state_manager.process_submission_evidence(
         state=state,
         activity_id=1,
-        code="stack.pop();",
+        code="<form><input id='email'></form>",
         is_passed=False,
         was_assisted=False,
-        stderr="java.util.EmptyStackException",
-        test_failures=[{"input": '"]"', "expected": "false", "actual": None, "error": "EmptyStackException"}],
+        compile_output="Missing form label; <input> missing name attribute",
+        test_failures=[{"input": "tag:label", "error": "Missing form label"}],
+        target_concept_id="html_forms",
+        technology="html",
     )
 
     assert result["is_passed"] is False
-    assert SkillType.STACK_UNDERFLOW.value in result["bkt_updates"]
-    # Evidence is explainable and deterministic
+    assert SkillType.HTML_FORMS.value in result["bkt_updates"]
     assert len(result["classified_errors"]) >= 1
+    assert "html_forms" in result["ml_diagnostics"]
     assert result["recommended_intervention"] is not None
 
 
@@ -305,18 +256,16 @@ def test_state_manager_evaluates_evidence_without_llm():
 # ==============================================================================
 
 def test_outcome_logging_calculates_bandit_rewards():
-    """Verify that subsequent attempt performance computes correct normalized reward signals."""
     record = InterventionLifecycleRecord(
-        intervention_id="int-101",
+        intervention_id="int-202",
         student_id=42,
         activity_id=1,
-        target_skill="stack_underflow",
+        target_skill="event_handling",
         scaffolding_tier=2,
-        trigger_reason="underflow_detected",
-        decision_rationale="Tested targeted hint",
+        trigger_reason="missing_prevent_default",
+        decision_rationale="Targeted hint on submit event handling",
     )
 
-    # Outcome A: Independent success on subsequent attempt -> High Reward (+1.0)
     evaluated_record = outcome_logger.record_outcome(
         intervention=record,
         attempt_id=2,
@@ -326,7 +275,6 @@ def test_outcome_logging_calculates_bandit_rewards():
     assert evaluated_record.efficacy_score == 1.0
     assert evaluated_record.subsequent_attempt_independent is True
 
-    # Outcome B: Persistent failure -> Negative Reward (-0.5)
     evaluated_fail = outcome_logger.record_outcome(
         intervention=record,
         attempt_id=3,

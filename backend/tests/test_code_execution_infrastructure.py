@@ -1,266 +1,224 @@
 """
-Unit and Integration Tests for Code Execution Infrastructure.
-Validates Judge0 CE client, execution routes, compilation/runtime error handling,
-Valid Parentheses benchmark exercise, DB attempt/submission storage, and BKT state updates.
+Unit and Integration Tests for Web & Mobile Validation and Execution Infrastructure.
+Validates WebExecutionService static HTML/CSS validators, external runner honesty,
+seeded Web & Mobile activities, DB persistence, BKT updates, and ML diagnostics.
 """
 
-import pytest
 import json
 from unittest.mock import AsyncMock, patch
-from fastapi.testclient import TestClient
+import pytest
 
-from app.main import app
-from app.core.database import SessionLocal
+from app.content.curriculum import MVP_CONCEPT_IDS, PROPOSED_COURSE_ID
+from app.content.seed_data import seed_initial_content
 from app.models.activity import Activity
 from app.models.attempt import Attempt
 from app.models.code_submission import CodeSubmission
 from app.models.execution_result import ExecutionResult
 from app.models.learner_skill_state import LearnerSkillState
-from app.services.judge0_service import Judge0ServiceClient, DEFAULT_JAVA_LANGUAGE_ID
-
-
-client = TestClient(app)
+from app.models.subject import Subject
+from app.services.web_execution_service import WebExecutionServiceClient
 
 
 # ==========================================
-# 1. Judge0 Integration Service Tests
+# 1. WebExecutionService Static & Runner Tests
 # ==========================================
-def test_judge0_client_configuration():
-    """Validates Judge0 client parameters, headers, and language ID."""
-    svc = Judge0ServiceClient(
-        api_url="http://localhost:2358",
-        api_key="",
-        timeout_seconds=5.0,
-    )
-    assert svc.api_url == "http://localhost:2358"
-    assert svc.default_time_limit_sec == 4.0
-    assert svc.default_memory_limit_kb == 128000
-    headers = svc._get_headers()
-    assert headers["Content-Type"] == "application/json"
-    assert "X-RapidAPI-Key" not in headers
+def test_web_execution_client_configuration():
+    svc = WebExecutionServiceClient(runner_url="", api_key="", timeout_seconds=5.0)
+    assert svc.has_external_runner is False
+    assert svc.timeout == 5.0
 
 
 @pytest.mark.asyncio
-async def test_judge0_client_offline_graceful_handling():
-    """Client returns structured offline failure dictionary when Judge0 is unreachable."""
-    svc = Judge0ServiceClient(api_url="http://invalid-host-2358.local")
+async def test_web_execution_health_reports_static_only_when_unconfigured():
+    svc = WebExecutionServiceClient(runner_url="")
     health = await svc.check_health()
-    assert not health["is_healthy"]
-    assert health["status"] == "offline"
+    assert health["is_healthy"] is True
+    assert health["status"] == "static_only"
+    assert "static HTML5/CSS3" in health["message"]
 
-    # Execution attempt returns clear offline notice without raising uncaught exceptions
-    res = await svc.execute_java_code(
-        source_code="public class Main { public static void main(String[] args) {} }",
-        stdin_input="",
+
+@pytest.mark.asyncio
+async def test_html_static_validation_detects_missing_label_and_unclosed_tag():
+    svc = WebExecutionServiceClient(runner_url="")
+    res = await svc.execute_web_code(
+        source_code="<form><input id='email' type='email'></form",
+        language="html",
     )
     assert not res["is_passed"]
-    assert res["status"] == "Execution Server Offline"
-    assert res["error_type"] == "SERVICE_UNAVAILABLE"
+    assert res["status"] == "Validation Error"
+    assert res["error_type"] == "VALIDATION_ERROR"
 
 
 @pytest.mark.asyncio
-async def test_judge0_client_compilation_error_classification():
-    """Judge0 status 6 is properly classified as COMPILATION_ERROR with compile_output."""
-    svc = Judge0ServiceClient(api_url="http://mock-judge0")
-    svc.check_health = AsyncMock(return_value={"is_healthy": True, "status": "online"})
-
-    mock_judge0_response = {
-        "status": {"id": 6, "description": "Compilation Error"},
-        "stdout": None,
-        "stderr": None,
-        "compile_output": "Main.java:5: error: ';' expected\n    int x = 10\n              ^",
-        "time": "0.05",
-        "memory": 12000,
-    }
-
-    with patch("httpx.AsyncClient.post") as mock_post:
-        mock_resp = AsyncMock()
-        mock_resp.status_code = 200
-        mock_resp.json = lambda: mock_judge0_response
-        mock_post.return_value = mock_resp
-
-        result = await svc.execute_java_code("class Main {}", stdin_input="")
-        assert not result["is_passed"]
-        assert result["status"] == "Compilation Error"
-        assert result["error_type"] == "COMPILATION_ERROR"
-        assert "error: ';' expected" in result["compile_output"]
+async def test_css_static_validation_detects_unmatched_braces_and_negative_padding():
+    svc = WebExecutionServiceClient(runner_url="")
+    res = await svc.execute_web_code(
+        source_code=".navbar { display: flex; padding: -5px;",
+        language="css",
+    )
+    assert not res["is_passed"]
+    assert res["status"] == "Validation Error"
+    assert "unmatched curly braces" in res["compile_output"]
 
 
 @pytest.mark.asyncio
-async def test_judge0_client_runtime_error_classification():
-    """Judge0 runtime error is classified as RUNTIME_ERROR with stderr."""
-    svc = Judge0ServiceClient(api_url="http://mock-judge0")
-    svc.check_health = AsyncMock(return_value={"is_healthy": True, "status": "online"})
+async def test_js_unconfigured_runner_reports_honestly_without_faking():
+    svc = WebExecutionServiceClient(runner_url="")
+    res = await svc.execute_web_code(
+        source_code="function add(a, b) { return a + b; }",
+        language="javascript",
+    )
+    assert not res["is_passed"]
+    assert res["status"] == "Runner Unconfigured"
+    assert res["error_type"] == "RUNNER_UNCONFIGURED"
+    assert res["is_service_available"] is False
 
-    mock_judge0_response = {
-        "status": {"id": 11, "description": "Runtime Error (NZEC)"},
+
+@pytest.mark.asyncio
+async def test_java_language_explicitly_rejected():
+    svc = WebExecutionServiceClient(runner_url="")
+    res = await svc.execute_web_code(
+        source_code="public class Main {}",
+        language="java",
+    )
+    assert not res["is_passed"]
+    assert res["status"] == "Unsupported Language"
+    assert res["error_type"] == "UNSUPPORTED_LANGUAGE"
+
+
+@pytest.mark.asyncio
+async def test_external_web_runner_mock_execution():
+    svc = WebExecutionServiceClient(runner_url="http://mock-web-runner")
+
+    mock_runner_response = {
+        "status": "Runtime Error",
+        "is_passed": False,
         "stdout": "",
-        "stderr": "Exception in thread \"main\" java.util.EmptyStackException\n\tat java.base/java.util.Stack.peek(Stack.java:102)",
+        "stderr": "TypeError: Cannot read properties of null",
         "compile_output": "",
-        "time": "0.10",
-        "memory": 24000,
+        "execution_time_ms": 14.0,
+        "memory_kb": 18000.0,
+        "error_type": "RUNTIME_ERROR",
     }
 
     with patch("httpx.AsyncClient.post") as mock_post:
         mock_resp = AsyncMock()
         mock_resp.status_code = 200
-        mock_resp.json = lambda: mock_judge0_response
+        mock_resp.json = lambda: mock_runner_response
         mock_post.return_value = mock_resp
 
-        result = await svc.execute_java_code("class Main {}", stdin_input="")
-        assert not result["is_passed"]
-        assert result["error_type"] == "RUNTIME_ERROR"
-        assert "EmptyStackException" in result["stderr"]
+        res = await svc.execute_web_code("document.querySelector('#x').textContent = 'hi';", language="javascript")
+        assert not res["is_passed"]
+        assert res["error_type"] == "RUNTIME_ERROR"
+        assert "TypeError" in res["stderr"]
 
 
 # ==========================================
-# 2. Valid Parentheses Exercise Tests
+# 2. Curriculum & Activity Seed Tests
 # ==========================================
-def test_valid_parentheses_exercise_seed_data():
-    """Verifies that the Valid Parentheses exercise contains all 5 required test cases."""
-    db = SessionLocal()
-    act = db.query(Activity).filter(Activity.slug == "valid-parentheses").first()
+def test_web_mobile_seed_data_and_problem_detail(client, db_session):
+    seed_initial_content(db_session)
+
+    subj = db_session.query(Subject).filter(Subject.code == PROPOSED_COURSE_ID).first()
+    assert subj is not None
+
+    act = db_session.query(Activity).filter(Activity.slug == "accessible-registration-form").first()
     assert act is not None
-    assert "Valid Parentheses" in act.title
 
-    test_cases = json.loads(act.test_cases_json)
-    assert len(test_cases) == 5
+    res = client.get("/api/v1/concepts")
+    assert res.status_code == 200
+    codes = {item["code"] for item in res.json()["data"]}
+    for cid in MVP_CONCEPT_IDS:
+        assert cid in codes
 
-    inputs_and_expected = {tc["input"]: tc["expected"] for tc in test_cases}
-    assert inputs_and_expected["()"] == "true"
-    assert inputs_and_expected["()[]{}"] == "true"
-    assert inputs_and_expected["(]"] == "false"
-    assert inputs_and_expected["([)]"] == "false"
-    assert inputs_and_expected["{[]}"] == "true"
-
-    db.close()
+    detail_res = client.get(f"/api/v1/problems/{act.id}")
+    assert detail_res.status_code == 200
+    detail = detail_res.json()["data"]
+    assert detail["concept_code"] == "html_forms"
+    assert detail["language"] == "html"
+    assert detail["starter_code"] != ""
+    assert detail["starter_code_java"] == detail["starter_code"]
 
 
 # ==========================================
 # 3. Execution Routes Integration Tests
 # ==========================================
-def test_execution_run_endpoint_all_cases_passed_mock():
-    """Simulates a correct Java solution passing all 5 test cases on /execution/run."""
-    # Build mock returns for the 5 test cases:
-    # 1: '()' -> true
-    # 2: '()[]{}' -> true
-    # 3: '(]' -> false
-    # 4: '([)]' -> false
-    # 5: '{[]}' -> true
-    expected_outputs = ["true", "true", "false", "false", "true"]
+def test_execution_run_endpoint_html_validation_passes(client, db_session):
+    seed_initial_content(db_session)
+    act = db_session.query(Activity).filter(Activity.slug == "accessible-registration-form").first()
+    assert act is not None
 
-    async def mock_execute(source_code, stdin_input, expected_output, **kwargs):
-        return {
-            "status": "Accepted",
-            "is_passed": True,
-            "stdout": expected_output + "\n",
-            "stderr": "",
-            "compile_output": "",
-            "execution_time_ms": 15.0,
-            "memory_kb": 12000.0,
-            "is_service_available": True,
-            "error_type": None,
-        }
-
-    with patch("app.routes.execution_routes.judge0_service.execute_java_code", side_effect=mock_execute):
-        payload = {
-            "learner_id": 1,
-            "problem_id": 2,  # Valid Parentheses
-            "code": "public class Main { public static void main(String[] args) {} }",
-            "language": "java",
-        }
-        res = client.post("/api/v1/execution/run", json=payload)
-        assert res.status_code == 200
-        data = res.json()
-        assert data["success"] is True
-        result = data["data"]
-        assert result["status"] == "Accepted"
-        assert result["is_passed"] is True
-        assert result["test_cases_passed"] == 5
-        assert result["total_test_cases"] == 5
-        assert len(result["test_case_results"]) == 5
-
-
-def test_execution_submit_persists_attempt_and_updates_bkt():
-    """Submitting solution writes Attempt, CodeSubmission, ExecutionResult and updates BKT mastery."""
-    async def mock_execute(source_code, stdin_input, expected_output, **kwargs):
-        # Pass 4 out of 5 cases
-        passed = (stdin_input != "([)]")
-        return {
-            "status": "Accepted" if passed else "Wrong Answer",
-            "is_passed": passed,
-            "stdout": expected_output + "\n" if passed else "true\n",
-            "stderr": "",
-            "compile_output": "",
-            "execution_time_ms": 12.0,
-            "memory_kb": 14000.0,
-            "is_service_available": True,
-            "error_type": None if passed else "WRONG_ANSWER",
-        }
-
-    with patch("app.routes.execution_routes.judge0_service.execute_java_code", side_effect=mock_execute):
-        payload = {
-            "learner_id": 1,
-            "problem_id": 2,
-            "code": "public class Main { public static boolean isValid(String s) { return true; } }",
-            "language": "java",
-        }
-        res = client.post("/api/v1/execution/submit", json=payload)
-        assert res.status_code == 200
-        data = res.json()
-        assert data["success"] is True
-        result = data["data"]
-        assert result["status"] == "Wrong Answer"
-        assert result["test_cases_passed"] == 4
-        assert result["total_test_cases"] == 5
-        assert result["bkt_updated_mastery"] is not None
-
-        # Verify DB records were persisted
-        db = SessionLocal()
-        attempt = (
-            db.query(Attempt)
-            .filter(Attempt.student_id == 1, Attempt.activity_id == 2)
-            .order_by(Attempt.id.desc())
-            .first()
-        )
-        assert attempt is not None
-        assert not attempt.is_correct
-        assert attempt.score == 80.0  # 4/5 = 80.0%
-
-        code_sub = (
-            db.query(CodeSubmission)
-            .filter(CodeSubmission.attempt_id == attempt.id)
-            .first()
-        )
-        assert code_sub is not None
-        assert "isValid" in code_sub.source_code
-
-        exec_res = db.query(ExecutionResult).filter(ExecutionResult.code_submission_id == code_sub.id).first()
-        assert exec_res is not None
-        assert exec_res.status == "Wrong Answer"
-        assert exec_res.tests_passed == 4
-
-        # Verify BKT skill state in DB
-        act = db.query(Activity).filter(Activity.id == 2).first()
-        skill_state = (
-            db.query(LearnerSkillState)
-            .filter(LearnerSkillState.student_id == 1, LearnerSkillState.topic_id == act.topic_id)
-            .first()
-        )
-        assert skill_state is not None
-        assert skill_state.total_attempts >= 1
-
-        db.close()
-
-
-def test_execution_history_endpoint():
-    """GET /api/v1/execution/history/{student_id} returns student's logged submissions."""
-    res = client.get("/api/v1/execution/history/1")
+    payload = {
+        "learner_id": 1,
+        "problem_id": act.id,
+        "code": (
+            "<form action='/register' method='post'>"
+            "<label for='email'>Email</label>"
+            "<input id='email' name='email' type='email' required>"
+            "<button type='submit'>Register</button>"
+            "</form>"
+        ),
+        "language": "html",
+    }
+    res = client.post("/api/v1/execution/run", json=payload)
     assert res.status_code == 200
     data = res.json()
     assert data["success"] is True
-    assert len(data["data"]) >= 1
-    first_item = data["data"][0]
-    assert "status" in first_item
-    assert "is_passed" in first_item
-    assert "test_cases_passed" in first_item
+    result = data["data"]
+    assert result["status"] == "Accepted"
+    assert result["is_passed"] is True
+    assert result["test_cases_passed"] == result["total_test_cases"]
+
+
+def test_execution_submit_persists_attempt_updates_bkt_and_runs_ml_diagnostics(client, db_session):
+    seed_initial_content(db_session)
+    act = db_session.query(Activity).filter(Activity.slug == "accessible-registration-form").first()
+    assert act is not None
+
+    payload = {
+        "learner_id": 1,
+        "problem_id": act.id,
+        "code": "<form><input id='email' type='email'></form>",
+        "language": "html",
+    }
+    res = client.post("/api/v1/execution/submit", json=payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["success"] is True
+    result = data["data"]
+    assert result["is_passed"] is False
+    assert result["bkt_updated_mastery"] is not None
+    assert result["triggered_intervention"] is not None
+    assert result["ml_diagnostics"] is not None
+    assert result["ml_diagnostics"]["concepts_evaluated"] == 1
+
+    attempt = (
+        db_session.query(Attempt)
+        .filter(Attempt.student_id == 1, Attempt.activity_id == act.id)
+        .order_by(Attempt.id.desc())
+        .first()
+    )
+    assert attempt is not None
+    assert attempt.is_correct is False
+
+    code_sub = db_session.query(CodeSubmission).filter(CodeSubmission.attempt_id == attempt.id).first()
+    assert code_sub is not None
+    assert code_sub.language == "html"
+
+    exec_res = db_session.query(ExecutionResult).filter(ExecutionResult.code_submission_id == code_sub.id).first()
+    assert exec_res is not None
+
+    skill_state = (
+        db_session.query(LearnerSkillState)
+        .filter(LearnerSkillState.student_id == 1, LearnerSkillState.topic_id == act.topic_id)
+        .first()
+    )
+    assert skill_state is not None
+    assert skill_state.total_attempts >= 1
+
+    # Also verify /history endpoint
+    hist_res = client.get("/api/v1/execution/history/1")
+    assert hist_res.status_code == 200
+    hist_data = hist_res.json()
+    assert hist_data["success"] is True
+    assert len(hist_data["data"]) >= 1

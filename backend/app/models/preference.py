@@ -24,7 +24,7 @@ class Preference(Base):
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), unique=True, nullable=False, index=True)
 
-    preferred_language = Column(String(30), default="java", nullable=False)
+    preferred_language = Column(String(30), default="javascript", nullable=False)
     theme = Column(String(20), default="dark", nullable=False)  # 'dark', 'light'
     editor_font_size = Column(Integer, default=14, nullable=False)
     scaffolding_verbosity = Column(String(20), default="balanced", nullable=False)  # 'minimal', 'balanced', 'detailed'

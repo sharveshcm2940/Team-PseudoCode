@@ -1,23 +1,22 @@
 """
-Context Retrieval Interface for AI DSA Tutoring.
-Aggregates curricular location, learner cognitive state, code, and execution evidence.
+Context Retrieval Interface for Web and Mobile Application Development AI Tutoring.
+Aggregates curricular location, learner cognitive state, code, and validation/execution evidence.
 """
 
-from typing import Optional, Dict, Any
+from typing import Optional
 from sqlalchemy.orm import Session
+
+from app.ai_tutor.learner_state_bridge import LearnerStateBridge, learner_state_bridge
+from app.ai_tutor.schemas import CodeExecutionEvidence, TutorContext
+from app.core.logging import logger
 from app.models.activity import Activity
 from app.models.topic import Topic
-from app.models.unit import Unit
-from app.models.subject import Subject
-from app.ai_tutor.schemas import TutorContext, CodeExecutionEvidence
-from app.ai_tutor.learner_state_bridge import learner_state_bridge, LearnerStateBridge
-from app.core.logging import logger
 
 
 class ContextRetriever:
     """
     Assembles a coherent TutorContext for the AI Tutor from DB entities,
-    cognitive models, and incoming runtime parameters.
+    cognitive models, and incoming runtime/validator parameters.
     """
 
     def __init__(self, state_bridge: Optional[LearnerStateBridge] = None):
@@ -33,15 +32,12 @@ class ContextRetriever:
         current_code: str = "",
         execution_evidence: Optional[CodeExecutionEvidence] = None,
     ) -> TutorContext:
-        """
-        Retrieves all necessary context variables for intelligent tutoring.
-        """
-        subject_name = "IT22301 – Data Structures and Algorithms"
-        unit_name = "Unit 2: Linear Data Structures"
-        topic_name = "Stacks"
-        subtopic_name = "Array Implementation & Boundary Invariants"
+        """Retrieves all necessary context variables for intelligent Web & Mobile tutoring."""
+        subject_name = "Web and Mobile Application Development"
+        unit_name = "Module 1: Web Foundations and HTML5"
+        topic_name = "HTML Forms"
+        subtopic_name = "Accessible Forms, Labels, and Validation"
 
-        # Resolve curricular hierarchy from database if available
         if db is not None:
             try:
                 if activity_id:
@@ -55,13 +51,12 @@ class ContextRetriever:
                     if topic:
                         topic_name = topic.name
                         if topic.unit:
-                            unit_name = topic.unit.name
+                            unit_name = topic.unit.title
                             if topic.unit.subject:
-                                subject_name = f"{topic.unit.subject.code} – {topic.unit.subject.name}"
+                                subject_name = topic.unit.subject.name
             except Exception as exc:
                 logger.warning(f"ContextRetriever metadata lookup failed: {exc}")
 
-        # Fetch learner cognitive profile
         profile = self.state_bridge.get_learner_cognitive_profile(
             db=db,
             student_id=student_id,
@@ -89,6 +84,4 @@ class ContextRetriever:
         )
 
 
-# Singleton instance
 context_retriever = ContextRetriever()
-

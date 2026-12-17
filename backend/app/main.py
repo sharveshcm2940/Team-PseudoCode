@@ -31,11 +31,11 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=settings.APP_NAME,
     description=(
-        "Intelligent One-to-One Learning Support System for IT22301: Data Structures and Algorithms. "
+        "Intelligent One-to-One Learning Support System for Web and Mobile Application Development. "
         "Provides Bayesian Knowledge Tracing (BKT), multi-tier progressive scaffolding, "
-        "cognitive misconception diagnosis, and Judge0 Java execution."
+        "explainable error and misconception diagnosis, and Web/Mobile validation interfaces."
     ),
-    version="1.0.0",
+    version="2.0.0",
     lifespan=lifespan,
     docs_url="/docs",
     redoc_url="/redoc",
@@ -58,7 +58,7 @@ async def app_exception_handler(request: Request, exc: AppException):
     logger.warning(f"Domain exception: {exc.message} (status: {exc.status_code})")
     return JSONResponse(
         status_code=exc.status_code,
-        content=error_response(message=exc.message, error=exc.details).dict(),
+        content=error_response(message=exc.message, error=exc.details).model_dump(mode="json"),
     )
 
 
@@ -72,7 +72,7 @@ async def generic_exception_handler(request: Request, exc: Exception):
         content=error_response(
             message="An unexpected internal server error occurred.",
             error=str(exc) if settings.DEBUG else None,
-        ).dict(),
+        ).model_dump(mode="json"),
     )
 
 
@@ -82,7 +82,8 @@ def read_root():
     """Root endpoint for API service discovery and status check."""
     return {
         "service": settings.APP_NAME,
-        "course": "IT22301 – Data Structures and Algorithms",
+        "course": "Web and Mobile Application Development",
+        "course_id": "web_mobile_app_dev",
         "status": "online",
         "api_v1_docs": "/docs",
         "health_check": "/api/v1/health",
@@ -104,4 +105,3 @@ if __name__ == "__main__":
         port=settings.PORT,
         reload=settings.DEBUG,
     )
-

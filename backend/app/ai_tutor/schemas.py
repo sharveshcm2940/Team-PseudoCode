@@ -1,5 +1,5 @@
 """
-Data Structures & Algorithms (IT22301) AI Tutoring Schemas.
+Web and Mobile Application Development AI Tutoring Schemas.
 Pydantic contracts for context representation, pedagogical requests, and validated responses.
 """
 
@@ -8,9 +8,10 @@ from pydantic import BaseModel, Field
 
 
 class CodeExecutionEvidence(BaseModel):
-    """Execution evidence from sandbox / Judge0 test runner."""
-    has_evidence: bool = Field(default=False, description="True if code was actually executed")
-    status: Optional[str] = Field(default=None, description="Compilation Error, Runtime Error, Wrong Answer, Accepted")
+    """Execution or static validation evidence from Web runner / HTML/CSS validator."""
+
+    has_evidence: bool = Field(default=False, description="True if validation or execution evidence exists")
+    status: Optional[str] = Field(default=None, description="Validation Error, Runtime Error, Wrong Answer, Accepted")
     stdout: Optional[str] = None
     stderr: Optional[str] = None
     exit_code: Optional[int] = None
@@ -20,19 +21,20 @@ class CodeExecutionEvidence(BaseModel):
 class TutorContext(BaseModel):
     """
     Comprehensive context bundle required by the AI tutor.
-    Contains curricular location, cognitive state, code, and execution evidence.
+    Contains curricular location, cognitive state, code, and validation/execution evidence.
     """
+
     student_id: int
-    subject: str = Field(default="IT22301 – Data Structures and Algorithms")
-    unit: str = Field(default="Unit 2: Linear Data Structures")
-    topic: str = Field(default="Stacks")
-    subtopic: Optional[str] = Field(default="Array Implementation and Boundary Conditions")
-    estimated_mastery: Dict[str, float] = Field(default_factory=dict, description="Skill name to probability mapping")
+    subject: str = Field(default="Web and Mobile Application Development")
+    unit: str = Field(default="Module 1: Web Foundations and HTML5")
+    topic: str = Field(default="HTML Forms")
+    subtopic: Optional[str] = Field(default="Accessible Forms, Labels, and Validation")
+    estimated_mastery: Dict[str, float] = Field(default_factory=dict, description="Concept ID to probability mapping")
     mastery_level_label: str = Field(default="Developing", description="Novice, Developing, Competent, Mastered")
     previous_errors: List[str] = Field(default_factory=list, description="Recent error logs")
     previous_assistance: List[str] = Field(default_factory=list, description="Recent scaffolding interventions")
     scaffold_level: int = Field(default=1, ge=0, le=5, description="Scaffolding tier L0 to L5")
-    current_code: str = Field(default="", description="Student Java code")
+    current_code: str = Field(default="", description="Student HTML/CSS/JavaScript/SQL code")
     execution_evidence: CodeExecutionEvidence = Field(default_factory=CodeExecutionEvidence)
     confirmed_misconceptions: List[str] = Field(default_factory=list, description="Recurrent diagnosed misconceptions")
     candidate_misconceptions: List[str] = Field(default_factory=list, description="Unconfirmed single-occurrence slips")
@@ -40,6 +42,7 @@ class TutorContext(BaseModel):
 
 class TutorResponse(BaseModel):
     """Standardized validated response produced by AI tutoring interfaces."""
+
     success: bool
     is_fallback: bool
     content: str
@@ -52,6 +55,7 @@ class TutorResponse(BaseModel):
 
 class HintRequest(BaseModel):
     """Request payload for Socratic hint generation."""
+
     student_id: int
     topic_id: Optional[int] = None
     activity_id: Optional[int] = None
@@ -64,7 +68,8 @@ class HintRequest(BaseModel):
 
 
 class ErrorExplanationRequest(BaseModel):
-    """Request payload for code error explanation."""
+    """Request payload for code/validator error explanation."""
+
     student_id: int
     topic_id: Optional[int] = None
     activity_id: Optional[int] = None
@@ -75,7 +80,8 @@ class ErrorExplanationRequest(BaseModel):
 
 
 class ConceptSimplificationRequest(BaseModel):
-    """Request payload for simplifying a complex DSA concept."""
+    """Request payload for simplifying a Web & Mobile concept."""
+
     student_id: int
     concept_name: str
     student_question: Optional[str] = None
@@ -100,6 +106,7 @@ class PracticeQuestionItem(BaseModel):
 
 class PracticeQuestionRequest(BaseModel):
     """Request payload for generating personalized practice questions."""
+
     student_id: int
     topic_id: Optional[int] = None
     target_concept: Optional[str] = None
@@ -113,4 +120,3 @@ class PracticeQuestionResponse(BaseModel):
     target_concept: str
     questions: List[PracticeQuestionItem]
     fallback_reason: Optional[str] = None
-

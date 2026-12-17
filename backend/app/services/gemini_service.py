@@ -87,21 +87,21 @@ class GeminiServiceClient:
             }
 
         tier_instructions = {
-            1: "Provide a subtle conceptual reminder. Do not mention code. Ask a guiding reflective question.",
-            2: "Provide high-level algorithmic pseudocode or invariant logic. Point out where the logic diverges.",
-            3: "Provide a concrete state trace showing how pointer or array values change on a failing input.",
-            4: "Provide a minimal code skeleton with FIX-ME comments highlighting the exact bug.",
+            1: "Provide a subtle conceptual reminder about HTML, CSS, JS, or DOM behavior. Ask a guiding reflective question.",
+            2: "Provide high-level implementation steps or highlight the edge case without giving away full code.",
+            3: "Trace the DOM state, CSS layout axes, or event/data flow on a failing case.",
+            4: "Provide a minimal HTML/CSS/JS skeleton with TODO comments highlighting what to fix.",
         }
 
         prompt = (
-            f"You are a specialized 1-to-1 computer science tutor for undergraduate course IT22301 (Data Structures & Algorithms).\n"
+            "You are a specialized 1-to-1 tutor for Web and Mobile Application Development.\n"
             f"Problem: {problem_title}\n"
             f"Context: {problem_description[:300]}...\n\n"
-            f"Student's Java Code:\n```java\n{student_code}\n```\n"
-            f"Diagnosed Cognitive Slip: {misconception_diagnosis or 'Logic/Boundary discrepancy'}\n"
-            f"Error / Output: {error_context or 'Fails edge case tests'}\n\n"
+            f"Student's Code:\n```\n{student_code}\n```\n"
+            f"Diagnosed Error / Pattern: {misconception_diagnosis or 'Logic or structural discrepancy'}\n"
+            f"Error / Output: {error_context or 'Fails validation or test expectations'}\n\n"
             f"Pedagogical Instruction (Tier {scaffolding_tier}): {tier_instructions.get(scaffolding_tier, tier_instructions[1])}\n"
-            f"Keep your tone supportive, concise, academic, and non-prescriptive. Do not write the full solution."
+            "Keep your tone supportive, concise, academic, and non-prescriptive. Do not write the full solution."
         )
 
         try:
