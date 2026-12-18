@@ -23,7 +23,7 @@ export default function TestResultsPanel({
   if (running || submitting) {
     return (
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center text-xs text-slate-400 space-y-4 shadow-xl">
-        <div className="inline-flex p-3 rounded-full bg-indigo-500/10 text-indigo-400 animate-spin">
+        <div className="inline-flex p-3 rounded-full bg-brand-500/10 text-brand-400 animate-spin">
           <Terminal className="w-6 h-6" />
         </div>
         <div className="space-y-1">
@@ -93,10 +93,10 @@ export default function TestResultsPanel({
 
         {/* BKT Mastery Indicator */}
         {result.bkt_updated_mastery !== null && result.bkt_updated_mastery !== undefined && (
-          <div className="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-indigo-950/40 border border-indigo-500/30 text-xs">
-            <TrendingUp className="w-3.5 h-3.5 text-indigo-400" />
+          <div className="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-brand-950/40 border border-brand-500/30 text-xs">
+            <TrendingUp className="w-3.5 h-3.5 text-brand-400" />
             <span className="text-slate-400">Estimated mastery:</span>
-            <span className="font-mono font-bold text-indigo-300">
+            <span className="font-mono font-bold text-brand-300">
               {(result.bkt_updated_mastery * 100).toFixed(1)}%
             </span>
           </div>
@@ -109,7 +109,7 @@ export default function TestResultsPanel({
           onClick={() => setActiveTab('test_cases')}
           className={`py-2.5 px-3 border-b-2 transition flex items-center space-x-1.5 ${
             activeTab === 'test_cases'
-              ? 'border-indigo-500 text-indigo-400'
+              ? 'border-brand-500 text-brand-400'
               : 'border-transparent hover:text-slate-200'
           }`}
         >
@@ -120,7 +120,7 @@ export default function TestResultsPanel({
           onClick={() => setActiveTab('console')}
           className={`py-2.5 px-3 border-b-2 transition flex items-center space-x-1.5 ${
             activeTab === 'console'
-              ? 'border-indigo-500 text-indigo-400'
+              ? 'border-brand-500 text-brand-400'
               : 'border-transparent hover:text-slate-200'
           }`}
         >

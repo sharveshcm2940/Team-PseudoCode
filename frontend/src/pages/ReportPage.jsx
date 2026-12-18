@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, FileSearch, Info } from 'lucide-react';
+import { AlertCircle, FileSearch, Info, FileText } from 'lucide-react';
 import { learnerService } from '../services/learnerService';
 import Badge from '../components/ui/Badge';
 import ProgressBar from '../components/ui/ProgressBar';
+import { PageSkeleton } from '../components/ui/Skeleton';
+import EmptyState from '../components/ui/EmptyState';
+import Button from '../components/ui/Button';
+import PageHeader from '../components/ui/PageHeader';
 
 const STATE = {
   STRONG: { label: 'Demonstrated', variant: 'success', note: 'Repeated independent success. Not a permanent label.' },
@@ -42,7 +46,7 @@ export default function ReportPage() {
     };
   }, []);
 
-  if (loading) return <p role="status" className="py-20 text-center text-xs text-slate-500">Generating report...</p>;
+  if (loading) return <PageSkeleton label="Loading report" />;
   if (error || !report) {
     return (
       <div role="alert" className="max-w-md mx-auto py-16 text-center space-y-3">
@@ -56,11 +60,10 @@ export default function ReportPage() {
 
   if (report.attempt_count === 0) {
     return (
-      <div className="max-w-md mx-auto py-16 text-center space-y-3">
-        <FileSearch className="w-10 h-10 mx-auto text-slate-500" />
-        <h2 className="text-base font-bold text-slate-800">No evidence yet</h2>
-        <p className="text-xs text-slate-600">Submit at least one task in the Code Lab and the report will appear here.</p>
-        <Link to="/workspace/1" className="text-xs font-medium text-indigo-700">Open the Code Lab</Link>
+      <div className="max-w-lg mx-auto pt-10">
+        <EmptyState icon={FileSearch} title="No evidence yet" action={<Link to="/workspace/1"><Button size="sm">Open the Code Lab</Button></Link>}>
+          Submit at least one task in the Code Lab and your knowledge-gap report will appear here.
+        </EmptyState>
       </div>
     );
   }
@@ -69,19 +72,18 @@ export default function ReportPage() {
   const untouched = report.concepts.filter((c) => c.evidence_count === 0);
   return (
     <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Knowledge-gap report</h1>
-          <p className="text-2xs text-slate-500 font-mono">
-            Generated {new Date(report.generated_at).toLocaleString()} • {report.diagnostic_version} • {report.attempt_count} attempt(s)
-          </p>
-        </div>
-        <div className="p-4 rounded-xl border border-slate-200 bg-white text-right">
-          <p className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">Assessment score</p>
-          <p className="text-2xl font-bold text-slate-900">{report.assessment_score}%</p>
-          <p className="text-2xs text-slate-500">Mean of latest score per task. Separate from mastery.</p>
-        </div>
-      </div>
+      <PageHeader
+        icon={FileText}
+        title="Knowledge-gap report"
+        meta={`Generated ${new Date(report.generated_at).toLocaleString()} • ${report.diagnostic_version} • ${report.attempt_count} attempt(s)`}
+        actions={
+          <div className="px-5 py-3 rounded-2xl border border-slate-200/80 bg-white shadow-card text-right">
+            <p className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">Assessment score</p>
+            <p className="text-3xl font-semibold text-slate-900 tabular-nums">{report.assessment_score}%</p>
+            <p className="text-2xs text-slate-500">Mean of latest score per task. Separate from mastery.</p>
+          </div>
+        }
+      />
 
       <p className="flex items-start gap-2 text-2xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3">
         <Info className="w-4 h-4 shrink-0 text-slate-500" />

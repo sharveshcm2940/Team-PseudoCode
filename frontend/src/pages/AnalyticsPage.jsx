@@ -3,6 +3,8 @@ import { BarChart2, AlertCircle } from 'lucide-react';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts';
 import { learnerService } from '../services/learnerService';
 import Badge from '../components/ui/Badge';
+import { PageSkeleton } from '../components/ui/Skeleton';
+import PageHeader from '../components/ui/PageHeader';
 
 const PAGE = 10;
 
@@ -38,7 +40,7 @@ export default function AnalyticsPage() {
     };
   }, [topicId, offset]);
 
-  if (loading) return <p role="status" className="py-20 text-center text-xs text-slate-500">Loading progress...</p>;
+  if (loading) return <PageSkeleton label="Loading progress" />;
   if (error) {
     return (
       <div role="alert" className="max-w-md mx-auto py-16 text-center space-y-3">
@@ -58,16 +60,7 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-8">
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
-        <div className="flex items-center space-x-2">
-          <BarChart2 className="w-5 h-5 text-indigo-700" />
-          <h1 className="text-xl font-bold text-slate-900">Progress</h1>
-        </div>
-        <p className="text-xs text-slate-600 mt-1">
-          Estimated mastery per topic (Bayesian Knowledge Tracing over your attempts). It is an estimate, not a test score.
-          Topics you have not practised are not shown.
-        </p>
-      </div>
+      <PageHeader icon={BarChart2} title="Progress" description="Estimated mastery per topic (Bayesian Knowledge Tracing over your attempts). It is an estimate, not a test score. Topics you have not practised are not shown." />
 
       <section aria-labelledby="chart-h" className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
         <h2 id="chart-h" className="text-sm font-bold text-slate-800">Estimated mastery by topic</h2>

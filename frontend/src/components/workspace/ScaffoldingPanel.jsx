@@ -43,7 +43,7 @@ export default function ScaffoldingPanel({ onRequestHint, loading = false, activ
             disabled={loading}
             className={`text-left p-3 rounded-lg border text-xs transition-all cursor-pointer ${
               selectedTier === t.level
-                ? 'border-indigo-600 bg-indigo-50/60 text-indigo-950 font-medium'
+                ? 'border-brand-600 bg-brand-50/60 text-brand-950 font-medium'
                 : 'border-slate-200 hover:border-slate-300 bg-slate-50/50 text-slate-700'
             }`}
           >
@@ -59,7 +59,7 @@ export default function ScaffoldingPanel({ onRequestHint, loading = false, activ
       {/* Loading state */}
       {loading && (
         <div className="p-6 text-center text-xs text-slate-500 flex flex-col items-center justify-center space-y-2">
-          <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+          <Loader2 className="w-5 h-5 animate-spin text-brand-600" />
           <span>Generating scaffolding explanation...</span>
         </div>
       )}

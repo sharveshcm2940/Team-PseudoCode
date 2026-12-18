@@ -89,7 +89,7 @@ export default function QuestionView({ problem, onResult, learnerId = currentLea
             return (
               <label
                 key={o.id}
-                className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer text-sm ${on ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 hover:bg-slate-50'}`}
+                className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer text-sm ${on ? 'border-brand-500 bg-brand-50' : 'border-slate-200 hover:bg-slate-50'}`}
               >
                 <input
                   type={q.multi ? 'checkbox' : 'radio'}

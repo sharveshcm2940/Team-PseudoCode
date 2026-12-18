@@ -3,6 +3,7 @@ import { AlertCircle, Download, Users } from 'lucide-react';
 import { facultyService, getFacultyKey, setFacultyKey } from '../services/facultyService';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
+import PageHeader from '../components/ui/PageHeader';
 
 const pct = (v) => (v === null || v === undefined ? '–' : `${Math.round(v * 100)}%`);
 
@@ -86,13 +87,12 @@ export default function FacultyPage() {
 
   return (
     <div className="space-y-8">
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2"><Users className="w-5 h-5 text-indigo-700" />Faculty view</h1>
-          <p className="text-xs text-slate-600 mt-1">Class patterns, individual reports and review of automated findings. Findings are inferences, not verdicts.</p>
-        </div>
-        <Button variant="outline" size="sm" icon={Download} disabled={!data} onClick={() => facultyService.downloadCsv().catch((e) => setError(e.message))}>Export CSV</Button>
-      </div>
+      <PageHeader
+        icon={Users}
+        title="Instructor view"
+        description="Class patterns, individual reports and review of automated findings. Findings are inferences, not verdicts."
+        actions={<Button variant="outline" size="sm" icon={Download} disabled={!data} onClick={() => facultyService.downloadCsv().catch((e) => setError(e.message))}>Export CSV</Button>}
+      />
 
       <form
         className="flex flex-wrap items-end gap-2 text-xs"
@@ -142,7 +142,7 @@ export default function FacultyPage() {
               <tbody>{data.students.map((s) => (
                 <tr key={s.learner_id} className="border-b border-slate-100">
                   <td className="py-2 font-mono">{s.student_id}</td><td>{s.attempts}</td><td>{pct(s.avg_estimated_mastery)}</td><td>{s.needs_attention_topics}</td><td>{s.possible_misconceptions}</td>
-                  <td><button className="text-indigo-700 font-medium" onClick={() => openStudent(s)}>Open report</button></td>
+                  <td><button className="text-brand-700 font-medium" onClick={() => openStudent(s)}>Open report</button></td>
                 </tr>
               ))}</tbody>
             </table></div>

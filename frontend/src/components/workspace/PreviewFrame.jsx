@@ -85,7 +85,7 @@ export default function PreviewFrame({ files, runKey, onConsole, onClearConsole 
               onClick={() => setViewport(key)}
               aria-pressed={viewport === key}
               className={`text-2xs px-2 py-1 rounded border ${
-                viewport === key ? 'bg-indigo-700 text-white border-indigo-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                viewport === key ? 'bg-brand-700 text-white border-brand-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
               }`}
             >
               {v.label}

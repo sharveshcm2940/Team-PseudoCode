@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Server, CheckCircle2, AlertCircle } from 'lucide-react';
 import { healthService } from '../services/healthService';
 import Badge from '../components/ui/Badge';
+import PageHeader from '../components/ui/PageHeader';
 
 export default function SettingsPage() {
   const [health, setHealth] = useState(null);
@@ -13,16 +14,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
-        <div className="flex items-center space-x-2">
-          <Server className="w-5 h-5 text-indigo-700" />
-          <h1 className="text-xl font-bold text-slate-900">System status</h1>
-        </div>
-        <p className="text-xs text-slate-600 mt-1">
-          The tutor keeps working without optional services: hints fall back to built-in templates, and HTML/CSS are
-          checked statically. JavaScript execution needs an isolated runner to be configured on the server.
-        </p>
-      </div>
+      <PageHeader icon={Server} title="System status" description="The tutor keeps working without optional services: hints fall back to built-in templates, and HTML/CSS are checked statically. JavaScript and SQL execution need an isolated runner configured on the server." />
 
       {error && (
         <div role="alert" className="flex items-center gap-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-3">

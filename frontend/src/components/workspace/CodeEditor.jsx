@@ -36,14 +36,14 @@ export default function CodeEditor({
             role="tab"
             aria-selected={activeKey === key}
             onClick={() => onActiveChange(key)}
-            className={`px-4 py-2.5 text-xs font-mono whitespace-nowrap border-r border-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
+            className={`px-4 py-2.5 text-xs font-mono whitespace-nowrap border-r border-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 ${
               activeKey === key ? 'bg-[#1e1e1e] text-slate-100' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             {m.name}
             {dirtyKeys.includes(key) && <span aria-label="unsaved changes" className="ml-1 text-amber-400">●</span>}
             {gradedKey === key && (
-              <span className="ml-2 text-2xs px-1.5 py-0.5 rounded bg-indigo-900/60 text-indigo-200">graded</span>
+              <span className="ml-2 text-2xs px-1.5 py-0.5 rounded bg-brand-900/60 text-brand-200">graded</span>
             )}
           </button>
         ))}

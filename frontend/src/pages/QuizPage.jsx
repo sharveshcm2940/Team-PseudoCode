@@ -4,6 +4,7 @@ import { AlertCircle, ListChecks, Timer } from 'lucide-react';
 import { curriculumService } from '../services/curriculumService';
 import { assessmentService } from '../services/assessmentService';
 import QuestionView from '../components/assessment/QuestionView';
+import { PageSkeleton } from '../components/ui/Skeleton';
 import Button from '../components/ui/Button';
 
 const QUESTION_TYPES = ['mcq', 'multi_select', 'output_prediction', 'debugging', 'scenario'];
@@ -79,17 +80,17 @@ export default function QuizPage() {
     return () => { cancelled = true; };
   }, [current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (loading) return <p role="status" className="py-20 text-center text-xs text-slate-500">Loading quiz...</p>;
+  if (loading) return <PageSkeleton label="Loading quiz" cards={0} />;
   if (items.length === 0) return <p className="py-20 text-center text-xs text-slate-500">{error || 'No quiz questions are available yet.'}</p>;
 
   if (!session) {
     return (
-      <div className="max-w-xl mx-auto bg-white rounded-xl border border-slate-200 p-6 space-y-4 text-center">
-        <ListChecks className="w-8 h-8 mx-auto text-indigo-700" />
-        <h1 className="text-xl font-bold text-slate-900">Quick check</h1>
+      <div className="max-w-xl mx-auto bg-white rounded-3xl border border-slate-200/80 shadow-lift p-8 space-y-5 text-center mt-6">
+        <span className="inline-flex p-3 rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100"><ListChecks className="w-7 h-7" aria-hidden="true" /></span>
+        <h1 className="text-2xl font-semibold text-slate-900">Quick check</h1>
         <p className="text-sm text-slate-700">{items.length} questions, one at a time. The timer is kept by the server, and each question can be answered once.</p>
         {error && <p role="alert" className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">{error}</p>}
-        <Button onClick={start} disabled={starting}>{starting ? 'Starting...' : 'Start'}</Button>
+        <Button size="lg" onClick={start} loading={starting}>{starting ? 'Starting' : 'Start'}</Button>
       </div>
     );
   }
@@ -103,21 +104,21 @@ export default function QuizPage() {
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2"><ListChecks className="w-5 h-5 text-indigo-700" />Quick check</h1>
+          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2"><ListChecks className="w-5 h-5 text-brand-700" />Quick check</h1>
           <div className="flex items-center gap-4 text-xs font-mono text-slate-600">
             <span aria-live="off" className={`flex items-center gap-1 ${remaining < 60 ? 'text-rose-600 font-bold' : ''}`}><Timer className="w-4 h-4" />{fmt(remaining ?? 0)}</span>
             <span>{finished ? answeredCount : index + 1} / {items.length}</span>
           </div>
         </div>
         <div className="h-2 rounded-full bg-slate-200 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={answeredCount}>
-          <div className="h-2 bg-indigo-600 transition-all" style={{ width: `${pct}%` }} />
+          <div className="h-2 bg-gradient-to-r from-brand-500 to-brand-700 rounded-full transition-all duration-500" style={{ width: `${pct}%` }} />
         </div>
       </div>
 
       {error && <p role="alert" className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">{error}</p>}
 
       {finished ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-3 text-center">
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-lift p-8 space-y-3 text-center">
           <h2 className="text-base font-bold text-slate-900">{timeUp ? 'Time is up' : 'Finished'}</h2>
           <p className="text-sm text-slate-700">{correct} correct out of {answeredCount} answered{timeUp && answeredCount < items.length ? ` (${items.length - answeredCount} unanswered, not counted as wrong)` : ''}.</p>
           <p className="text-2xs text-slate-500">Your report includes this evidence. Unanswered questions are treated as missing, not as failures.</p>

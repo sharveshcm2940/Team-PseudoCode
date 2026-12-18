@@ -1,4 +1,19 @@
 import React from 'react';
+import { Loader2 } from 'lucide-react';
+
+const SIZES = {
+  sm: 'text-xs px-3 py-1.5 gap-1.5',
+  md: 'text-sm px-4 py-2 gap-2',
+  lg: 'text-base px-5 py-2.5 gap-2.5',
+};
+
+const VARIANTS = {
+  primary: 'bg-brand-700 text-white hover:bg-brand-800 active:bg-brand-900 shadow-card',
+  secondary: 'bg-slate-900 text-white hover:bg-slate-800 active:bg-black shadow-card',
+  outline: 'border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 hover:border-slate-400 active:bg-slate-100 shadow-card',
+  danger: 'bg-rose-700 text-white hover:bg-rose-800 active:bg-rose-900 shadow-card',
+  ghost: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:bg-slate-200',
+};
 
 export default function Button({
   children,
@@ -7,38 +22,22 @@ export default function Button({
   variant = 'primary', // primary, secondary, outline, danger, ghost
   size = 'md', // sm, md, lg
   disabled = false,
+  loading = false,
   className = '',
   icon: Icon = null,
   ...props
 }) {
-  const baseClasses =
-    'inline-flex items-center justify-center font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
-
-  const sizeClasses = {
-    sm: 'text-xs px-3 py-1.5 space-x-1.5',
-    md: 'text-sm px-4 py-2 space-x-2',
-    lg: 'text-base px-5 py-2.5 space-x-2.5',
-  };
-
-  const variantClasses = {
-    primary: 'bg-indigo-700 text-white hover:bg-indigo-800 focus:ring-indigo-600 shadow-sm',
-    secondary: 'bg-slate-800 text-white hover:bg-slate-900 focus:ring-slate-700 shadow-sm',
-    outline: 'border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 focus:ring-indigo-500 shadow-sm',
-    danger: 'bg-rose-700 text-white hover:bg-rose-800 focus:ring-rose-600 shadow-sm',
-    ghost: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:ring-slate-400',
-  };
-
   return (
     <button
       type={type}
       onClick={onClick}
-      disabled={disabled}
-      className={`${baseClasses} ${sizeClasses[size]} ${variantClasses[variant]} ${className}`}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      className={`inline-flex items-center justify-center font-medium rounded-lg transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 cursor-pointer ${SIZES[size]} ${VARIANTS[variant]} ${className}`}
       {...props}
     >
-      {Icon && <Icon className="w-4 h-4 shrink-0" />}
+      {loading ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" /> : Icon && <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />}
       <span>{children}</span>
     </button>
   );
 }
-
