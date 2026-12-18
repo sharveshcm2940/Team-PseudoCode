@@ -90,13 +90,13 @@ export default function Navbar() {
     <>
       <header className="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-2.5 shrink-0" aria-label="Web and Mobile Application Development home">
+          <Link to="/" className="flex items-center gap-2.5 shrink-0" aria-label="Tandem home">
             <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-600 to-brand-800 flex items-center justify-center text-white shadow-card">
               <Code2 className="w-4.5 h-4.5" aria-hidden="true" />
             </span>
             <span className="leading-tight">
-              <span className="block text-sm font-semibold text-slate-900 tracking-tight">Web &amp; Mobile</span>
-              <span className="block text-2xs text-slate-500">Learning support</span>
+              <span className="block text-sm font-semibold text-slate-900 tracking-tight">Tandem</span>
+              <span className="block text-2xs text-slate-500">Web &amp; mobile development</span>
             </span>
           </Link>
 

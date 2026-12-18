@@ -1,6 +1,6 @@
-# IT22301: Data Structures and Algorithms — Intelligent One-to-One Learning Support System
+# Tandem: Web and Mobile Application Development — One-to-One Learning Support System
 
-An intelligent, student-centered learning support platform engineered for undergraduate engineering students enrolled in **IT22301: Data Structures and Algorithms**.
+A one-to-one learning support platform for students learning web and mobile application development: practical coding tasks, timed quick checks, adaptive hints and a knowledge-gap report.
 
 The system models student skill acquisition through **Bayesian Knowledge Tracing (BKT)**, pinpoints cognitive misconceptions in Java implementations using deterministic rule diagnostics, delivers **4-tier progressive scaffolding**, adaptively selects pedagogical interventions, and interfaces with **Judge0 CE** for sandboxed code execution and **Google Gemini** for Socratic tutoring.
 

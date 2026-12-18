@@ -48,7 +48,7 @@ export default function LoginPage() {
         <div aria-hidden="true" className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-brand-500/20 blur-3xl" />
         <div className="relative flex items-center gap-3">
           <span className="w-10 h-10 rounded-xl bg-white/10 ring-1 ring-white/20 flex items-center justify-center"><Code2 className="w-5 h-5" aria-hidden="true" /></span>
-          <span className="font-semibold tracking-tight">Web &amp; Mobile Application Development</span>
+          <span className="text-lg font-semibold tracking-tight">Tandem</span>
         </div>
         <div className="relative space-y-8 max-w-md">
           <h2 className="text-4xl font-semibold leading-tight tracking-tight">Learn by building, with a tutor that knows where you are.</h2>
@@ -60,17 +60,17 @@ export default function LoginPage() {
             ))}
           </ul>
         </div>
-        <p className="relative text-2xs text-brand-200">One-to-one learning support</p>
+        <p className="relative text-2xs text-brand-200">Web and Mobile Application Development · one-to-one learning support</p>
       </aside>
 
       <main id="main" className="flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-sm space-y-6 page-enter">
           <div className="lg:hidden flex items-center gap-2.5">
             <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-600 to-brand-800 text-white flex items-center justify-center"><Code2 className="w-5 h-5" aria-hidden="true" /></span>
-            <span className="font-semibold text-slate-900">Web &amp; Mobile</span>
+            <span className="font-semibold text-slate-900">Tandem</span>
           </div>
           <div>
-            <h1 className="text-2xl font-semibold text-slate-900">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
+            <h1 className="text-2xl font-semibold text-slate-900">{mode === 'login' ? 'Welcome back' : 'Join Tandem'}</h1>
             <p className="mt-1 text-sm text-slate-600">{mode === 'login' ? 'Sign in to continue where you left off.' : 'It takes under a minute.'}</p>
           </div>
           <form onSubmit={submit} className="space-y-4">

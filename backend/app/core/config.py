@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     """Core application settings with strict validation."""
 
     # Application Information
-    APP_NAME: str = "Web and Mobile Application Development Intelligent Tutoring System"
+    APP_NAME: str = "Tandem API"
     APP_ENV: str = "development"
     DEBUG: bool = True
     HOST: str = "0.0.0.0"
