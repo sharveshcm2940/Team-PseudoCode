@@ -7,7 +7,7 @@ export default function Footer() {
         <p>
           <strong className="text-slate-700 font-semibold">Web and Mobile Application Development</strong> • Intelligent 1-to-1 Learning Support System
         </p>
-        <p className="font-mono text-2xs text-slate-400">
+        <p className="font-mono text-2xs text-slate-500">
           FastAPI • SQLAlchemy • SQLite/PostgreSQL • BKT Engine • React 19 • Monaco
         </p>
       </div>

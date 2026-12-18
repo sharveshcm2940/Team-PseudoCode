@@ -1,10 +1,15 @@
 import React from 'react';
 import Editor from '@monaco-editor/react';
 
+// vs-dark's comment green is 4.2:1 on the editor background (below WCAG AA); this one is above 6:1.
+const defineTheme = (monaco) =>
+  monaco.editor.defineTheme('wm-dark', { base: 'vs-dark', inherit: true, rules: [{ token: 'comment', foreground: '8DBB76' }], colors: {} });
+
 const FILE_META = {
   html: { name: 'index.html', monaco: 'html' },
   css: { name: 'style.css', monaco: 'css' },
   js: { name: 'script.js', monaco: 'javascript' },
+  sql: { name: 'query.sql', monaco: 'sql' },
 };
 
 /**
@@ -18,13 +23,14 @@ export default function CodeEditor({
   onChange,
   gradedKey,
   dirtyKeys = [],
+  tabs = ['html', 'css', 'js'],
   height = '420px',
 }) {
   const meta = FILE_META[activeKey];
   return (
     <div className="w-full rounded-xl overflow-hidden border border-slate-700 shadow-xl bg-[#1e1e1e] flex flex-col">
       <div role="tablist" aria-label="Project files" className="flex items-center bg-slate-900 border-b border-slate-800 overflow-x-auto">
-        {Object.entries(FILE_META).map(([key, m]) => (
+        {tabs.map((key) => [key, FILE_META[key]]).map(([key, m]) => (
           <button
             key={key}
             role="tab"
@@ -48,7 +54,8 @@ export default function CodeEditor({
         path={meta.name}
         value={files[activeKey]}
         onChange={(val) => onChange(activeKey, val || '')}
-        theme="vs-dark"
+        theme="wm-dark"
+        beforeMount={defineTheme}
         loading={<div className="flex items-center justify-center h-full bg-[#1e1e1e] text-slate-400 text-xs font-mono">Loading editor...</div>}
         options={{
           minimap: { enabled: false },

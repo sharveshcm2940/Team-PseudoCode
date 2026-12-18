@@ -10,6 +10,7 @@ import ScaffoldingPanel from '../components/workspace/ScaffoldingPanel';
 import TestResultsPanel from '../components/workspace/TestResultsPanel';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
+import RichText from '../components/ui/RichText';
 import QuestionView from '../components/assessment/QuestionView';
 
 const draftKey = (id) => `wm-draft-${id}`;
@@ -36,8 +37,8 @@ function clearDraft(id) {
   }
 }
 
-const LANG_TO_KEY = { html: 'html', css: 'css', javascript: 'js' };
-const KEY_TO_LANG = { html: 'html', css: 'css', js: 'javascript' };
+const LANG_TO_KEY = { html: 'html', css: 'css', javascript: 'js', sql: 'sql' };
+const KEY_TO_LANG = { html: 'html', css: 'css', js: 'javascript', sql: 'sql' };
 
 // Preview scaffolding used only for files the activity does not grade.
 const DEFAULT_HTML = `<main>
@@ -51,7 +52,7 @@ const DEFAULT_HTML = `<main>
 function initialFiles(problem) {
   const key = LANG_TO_KEY[problem.language];
   if (!key) return { files: { html: problem.starter_code, css: '', js: '' }, gradedKey: 'html' };
-  const files = { html: key === 'html' ? problem.starter_code : DEFAULT_HTML, css: '', js: '' };
+  const files = { html: key === 'html' ? problem.starter_code : DEFAULT_HTML, css: '', js: '', sql: '' };
   if (key !== 'html') files[key] = problem.starter_code;
   return { files, gradedKey: key };
 }
@@ -60,7 +61,7 @@ export default function WorkspacePage() {
   const { problemId = '1' } = useParams();
   const pid = parseInt(problemId, 10);
   const [problem, setProblem] = useState(null);
-  const [files, setFiles] = useState({ html: '', css: '', js: '' });
+  const [files, setFiles] = useState({ html: '', css: '', js: '', sql: '' });
   const [gradedKey, setGradedKey] = useState('html');
   const [activeKey, setActiveKey] = useState('html');
   const [dirty, setDirty] = useState([]);
@@ -93,7 +94,7 @@ export default function WorkspacePage() {
           const init = initialFiles(res.data);
           starterRef.current = init;
           const draft = readDraft(pid);
-          const restored = draft?.files && ['html', 'css', 'js'].every((k) => typeof draft.files[k] === 'string');
+          const restored = draft?.files && ['html', 'css', 'js', 'sql'].every((k) => typeof draft.files[k] === 'string');
           setFiles(restored ? draft.files : init.files);
           setSaveState(restored ? 'Draft restored' : '');
           setGradedKey(init.gradedKey);
@@ -131,7 +132,6 @@ export default function WorkspacePage() {
   const clearConsole = useCallback(() => setConsoleLines([]), []);
 
   const payload = () => ({
-    learnerId: 1,
     problemId: pid,
     code: files[gradedKey],
     language: KEY_TO_LANG[gradedKey],
@@ -182,8 +182,7 @@ export default function WorkspacePage() {
     setHintError(null);
     try {
       const res = await tutoringService.requestScaffold({
-        learnerId: 1,
-        problemId: pid,
+            problemId: pid,
         currentCode: files[gradedKey],
         requestedLevel: level,
         compilerError: executionResult?.compile_error || null,
@@ -211,7 +210,7 @@ export default function WorkspacePage() {
   if (loading) {
     return (
       <div className="py-20 text-center text-xs text-slate-500 space-y-2" role="status">
-        <Terminal className="w-8 h-8 mx-auto text-slate-400 animate-pulse" />
+        <Terminal className="w-8 h-8 mx-auto text-slate-500 animate-pulse" />
         <p>Loading Code Lab...</p>
       </div>
     );
@@ -238,11 +237,12 @@ export default function WorkspacePage() {
   }
 
   const busy = executing || submitting;
+  const isSql = gradedKey === 'sql';
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div className="flex items-center space-x-3">
-          <Link to="/" aria-label="Back to course" className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100">
+          <Link to="/" aria-label="Back to course" className="text-slate-500 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100">
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
@@ -258,7 +258,7 @@ export default function WorkspacePage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleReset} disabled={busy} icon={RotateCcw}>Reset</Button>
-          <Button variant="outline" size="sm" onClick={() => setRunKey((k) => k + 1)} disabled={busy} icon={Eye}>Refresh preview</Button>
+          {!isSql && <Button variant="outline" size="sm" onClick={() => setRunKey((k) => k + 1)} disabled={busy} icon={Eye}>Refresh preview</Button>}
           <Button variant="secondary" size="sm" onClick={handleRun} disabled={busy} icon={executing ? RefreshCw : Play}>
             {executing ? 'Running...' : 'Run checks'}
           </Button>
@@ -272,7 +272,7 @@ export default function WorkspacePage() {
         <div className="lg:col-span-5 space-y-6">
           <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4 shadow-xs">
             <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Task</h2>
-            <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">{problem.description_md}</p>
+            <div className="text-xs text-slate-700 leading-relaxed"><RichText text={problem.description_md} /></div>
             {problem.sample_test_cases?.length > 0 && (
               <div className="pt-4 border-t border-slate-100 space-y-2.5">
                 <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider block">
@@ -285,10 +285,10 @@ export default function WorkspacePage() {
                     </li>
                   ))}
                 </ul>
-                <p className="text-2xs text-slate-400">Additional hidden checks may run on submit.</p>
+                <p className="text-2xs text-slate-500">Additional hidden checks may run on submit.</p>
               </div>
             )}
-            {gradedKey !== 'html' && (
+            {gradedKey !== 'html' && !isSql && (
               <p className="text-2xs text-slate-500 bg-slate-50 border border-slate-200 rounded p-2">
                 Only the <strong>graded</strong> tab is checked. The other tabs are a preview scaffold you can edit.
               </p>
@@ -306,13 +306,14 @@ export default function WorkspacePage() {
             onChange={handleChange}
             gradedKey={gradedKey}
             dirtyKeys={dirty}
+            tabs={isSql ? ['sql'] : ['html', 'css', 'js']}
           />
-          <PreviewFrame files={files} runKey={runKey} onConsole={addConsole} onClearConsole={clearConsole} />
-          <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+          {!isSql && <PreviewFrame files={files} runKey={runKey} onConsole={addConsole} onClearConsole={clearConsole} />}
+          {!isSql && <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
             <div className="px-4 py-2 border-b border-slate-100 bg-slate-50 text-xs font-bold text-slate-500 uppercase tracking-wider">Console</div>
             <pre aria-live="polite" className="p-3 text-2xs font-mono max-h-40 overflow-auto space-y-0.5">
               {consoleLines.length === 0 ? (
-                <span className="text-slate-400">No console output.</span>
+                <span className="text-slate-500">No console output.</span>
               ) : (
                 consoleLines.map((l, i) => (
                   <div key={i} className={l.level === 'error' ? 'text-rose-600' : l.level === 'warn' ? 'text-amber-600' : 'text-slate-700'}>
@@ -321,7 +322,7 @@ export default function WorkspacePage() {
                 ))
               )}
             </pre>
-          </div>
+          </div>}
           <TestResultsPanel result={executionResult} running={executing} submitting={submitting} />
         </div>
       </div>

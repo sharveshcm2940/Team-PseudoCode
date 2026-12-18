@@ -51,7 +51,7 @@ export default function SettingsPage() {
                 <Badge variant={s.is_healthy ? 'success' : 'warning'}>{s.status}</Badge>
               </div>
               <p className="text-xs text-slate-600">{s.message}</p>
-              {s.endpoint && <p className="text-2xs text-slate-400 font-mono">{s.endpoint}</p>}
+              {s.endpoint && <p className="text-2xs text-slate-500 font-mono">{s.endpoint}</p>}
             </div>
           ))}
         </div>

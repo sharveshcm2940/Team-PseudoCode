@@ -6,13 +6,14 @@ The browser only sends the learner's choice; the answer key never leaves the ser
 import json
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Tuple
+from typing import Optional, Tuple
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.content.assessment_items import QUESTION_FORMATS
 from app.core.config import settings
+from app.core.auth import get_auth_learner_id, resolve_learner
 from app.core.database import get_db
 from app.crud.crud_skill_state import learner_skill_state
 from app.models.activity import Activity
@@ -50,7 +51,8 @@ def grade(spec: dict, selected: list, text: str | None) -> Tuple[bool, float]:
 
 
 @router.post("/answer", response_model=ApiResponse[AnswerResult], summary="Submit an answer to a question item")
-def submit_answer(payload: AnswerRequest, db: Session = Depends(get_db)):
+def submit_answer(payload: AnswerRequest, db: Session = Depends(get_db), auth_id: Optional[int] = Depends(get_auth_learner_id)):
+    payload.learner_id = resolve_learner(auth_id, payload.learner_id)
     activity = db.query(Activity).filter(Activity.id == payload.problem_id, Activity.is_active == True).first()  # noqa: E712
     if not activity:
         raise ResourceNotFoundException("Activity", payload.problem_id)
@@ -132,7 +134,7 @@ def _state(session: AssessmentSession, now: datetime) -> SessionState:
     remaining = max(0, int((_aware(session.deadline) - now).total_seconds()))
     return SessionState(
         session_id=session.id,
-        time_limit_minutes=settings.QUIZ_TIME_LIMIT_MINUTES,
+        time_limit_minutes=round((_aware(session.deadline) - _aware(session.started_at)).total_seconds() / 60),
         started_at=_aware(session.started_at).isoformat(),
         deadline=_aware(session.deadline).isoformat(),
         seconds_remaining=0 if session.finished_at else remaining,
@@ -144,7 +146,8 @@ def _state(session: AssessmentSession, now: datetime) -> SessionState:
 
 
 @router.post("/sessions", response_model=ApiResponse[SessionState], summary="Start a timed Quick Check session")
-def start_session(payload: StartSessionRequest, db: Session = Depends(get_db)):
+def start_session(payload: StartSessionRequest, db: Session = Depends(get_db), auth_id: Optional[int] = Depends(get_auth_learner_id)):
+    payload.learner_id = resolve_learner(auth_id, payload.learner_id)
     """The time limit comes from server settings; the client cannot extend it."""
     now = datetime.now(timezone.utc)
     # Resume an unfinished, unexpired session instead of creating a second clock.
@@ -174,7 +177,7 @@ def start_session(payload: StartSessionRequest, db: Session = Depends(get_db)):
         student_id=payload.learner_id,
         assessment_id=assessment.id,
         started_at=now,
-        deadline=now + timedelta(minutes=settings.QUIZ_TIME_LIMIT_MINUTES),
+        deadline=now + timedelta(minutes=assessment.time_limit_minutes or settings.QUIZ_TIME_LIMIT_MINUTES),
     )
     db.add(session)
     db.commit()
@@ -183,7 +186,8 @@ def start_session(payload: StartSessionRequest, db: Session = Depends(get_db)):
 
 
 @router.get("/sessions/{session_id}", response_model=ApiResponse[SessionState], summary="Session state and remaining time")
-def get_session(session_id: int, learner_id: int = 1, db: Session = Depends(get_db)):
+def get_session(session_id: int, learner_id: Optional[int] = None, db: Session = Depends(get_db), auth_id: Optional[int] = Depends(get_auth_learner_id)):
+    learner_id = resolve_learner(auth_id, learner_id)
     session = db.get(AssessmentSession, session_id)
     if not session or session.student_id != learner_id:
         raise ResourceNotFoundException("Session", session_id)
@@ -191,7 +195,8 @@ def get_session(session_id: int, learner_id: int = 1, db: Session = Depends(get_
 
 
 @router.post("/sessions/{session_id}/finish", response_model=ApiResponse[SessionState], summary="Finish a session")
-def finish_session(session_id: int, learner_id: int = 1, db: Session = Depends(get_db)):
+def finish_session(session_id: int, learner_id: Optional[int] = None, db: Session = Depends(get_db), auth_id: Optional[int] = Depends(get_auth_learner_id)):
+    learner_id = resolve_learner(auth_id, learner_id)
     session = db.get(AssessmentSession, session_id)
     if not session or session.student_id != learner_id:
         raise ResourceNotFoundException("Session", session_id)

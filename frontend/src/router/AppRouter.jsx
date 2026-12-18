@@ -5,6 +5,8 @@ import DashboardPage from '../pages/DashboardPage';
 import WorkspacePage from '../pages/WorkspacePage';
 import AnalyticsPage from '../pages/AnalyticsPage';
 import FacultyPage from '../pages/FacultyPage';
+import LoginPage from '../pages/LoginPage';
+import { RequireAuth } from '../components/auth/AuthContext';
 import QuizPage from '../pages/QuizPage';
 import ReportPage from '../pages/ReportPage';
 import SettingsPage from '../pages/SettingsPage';
@@ -14,14 +16,15 @@ export default function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/login" element={<LoginPage />} />
         <Route path="/" element={<AppLayout />}>
-          <Route index element={<DashboardPage />} />
-          <Route path="workspace/:problemId" element={<WorkspacePage />} />
-          <Route path="workspace" element={<WorkspacePage />} />
+          <Route index element={<RequireAuth><DashboardPage /></RequireAuth>} />
+          <Route path="workspace/:problemId" element={<RequireAuth><WorkspacePage /></RequireAuth>} />
+          <Route path="workspace" element={<RequireAuth><WorkspacePage /></RequireAuth>} />
           <Route path="faculty" element={<FacultyPage />} />
-          <Route path="quiz" element={<QuizPage />} />
-          <Route path="report" element={<ReportPage />} />
-          <Route path="analytics" element={<AnalyticsPage />} />
+          <Route path="quiz" element={<RequireAuth><QuizPage /></RequireAuth>} />
+          <Route path="report" element={<RequireAuth><ReportPage /></RequireAuth>} />
+          <Route path="analytics" element={<RequireAuth><AnalyticsPage /></RequireAuth>} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

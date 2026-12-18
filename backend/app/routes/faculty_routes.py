@@ -9,16 +9,21 @@ Exports use the pseudonymous student id only (no names or emails).
 import csv
 import hmac
 import io
+import json
 from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Header
+from pydantic import BaseModel, Field
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.content.assessment_items import QUESTION_FORMATS
+from app.models.activity import Activity
+from app.models.assessment import Assessment
 from app.models.assessment_session import DiagnosisReview
 from app.models.student import Student
 from app.schemas.report import (
@@ -139,3 +144,72 @@ def export_csv(db: Session = Depends(get_db)):
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="class-export.csv"'},
     )
+
+
+# ---------------- assessment configuration ----------------
+
+class VisibilityRequest(BaseModel):
+    hidden_ids: list[int] = Field(default_factory=list, max_length=50)
+
+
+class QuizSettings(BaseModel):
+    time_limit_minutes: int = Field(ge=1, le=180)
+
+
+@router.get("/activities", response_model=ApiResponse[list], summary="Code activities with their check visibility")
+def list_activity_checks(db: Session = Depends(get_db)):
+    out = []
+    for a in db.query(Activity).filter(Activity.is_active == True).order_by(Activity.id).all():  # noqa: E712
+        if a.activity_type in QUESTION_FORMATS:
+            continue
+        cases = json.loads(a.test_cases_json or "[]")
+        out.append(
+            {
+                "id": a.id,
+                "title": a.title,
+                "checks": [
+                    {"id": c["id"], "hidden": bool(c.get("is_hidden")), "description": c.get("explanation") or c.get("input", "")[:60]}
+                    for c in cases
+                ],
+            }
+        )
+    return success_response(data=out, message=f"{len(out)} activity(ies)")
+
+
+@router.put("/activities/{activity_id}/visibility", response_model=ApiResponse[dict], summary="Choose which checks are hidden from learners")
+def set_check_visibility(activity_id: int, payload: VisibilityRequest, db: Session = Depends(get_db)):
+    a = db.get(Activity, activity_id)
+    if not a or a.activity_type in QUESTION_FORMATS:
+        raise ResourceNotFoundException("Code activity", activity_id)
+    cases = json.loads(a.test_cases_json or "[]")
+    known = {c["id"] for c in cases}
+    unknown = set(payload.hidden_ids) - known
+    if unknown:
+        raise AppException(f"Unknown check id(s): {sorted(unknown)}", status_code=422)
+    for c in cases:
+        c["is_hidden"] = c["id"] in payload.hidden_ids
+    a.test_cases_json = json.dumps(cases)
+    db.commit()
+    return success_response(data={"activity_id": a.id, "hidden_ids": sorted(payload.hidden_ids)}, message="Visibility updated")
+
+
+@router.get("/quiz-settings", response_model=ApiResponse[QuizSettings], summary="Quick Check time limit")
+def get_quiz_settings(db: Session = Depends(get_db)):
+    a = db.query(Assessment).filter(Assessment.title == "Quick Check").first()
+    return success_response(data=QuizSettings(time_limit_minutes=(a.time_limit_minutes if a and a.time_limit_minutes else settings.QUIZ_TIME_LIMIT_MINUTES)), message="OK")
+
+
+@router.put("/quiz-settings", response_model=ApiResponse[QuizSettings], summary="Set the Quick Check time limit (applies to new sessions)")
+def set_quiz_settings(payload: QuizSettings, db: Session = Depends(get_db)):
+    from app.models.subject import Subject
+
+    a = db.query(Assessment).filter(Assessment.title == "Quick Check").first()
+    if not a:
+        subject = db.query(Subject).filter(Subject.is_active == True).first()  # noqa: E712
+        if not subject:
+            raise AppException("No active course is configured.", status_code=409)
+        a = Assessment(subject_id=subject.id, title="Quick Check", assessment_type="unit_formative")
+        db.add(a)
+    a.time_limit_minutes = payload.time_limit_minutes
+    db.commit()
+    return success_response(data=payload, message="Time limit updated for new sessions")

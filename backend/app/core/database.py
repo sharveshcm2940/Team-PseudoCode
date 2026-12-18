@@ -70,6 +70,9 @@ def init_db() -> None:
             from app.content.assessment_items import seed_assessment_items
 
             seed_assessment_items(session)
+            from app.content.sql_activities import seed_sql_activities
+
+            seed_sql_activities(session)
     except Exception as seed_err:
         logger.warning(f"Could not auto-seed database: {seed_err}")
 

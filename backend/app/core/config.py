@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     WEB_RUNNER_API_KEY: str = ""
     WEB_RUNNER_TIMEOUT_SECONDS: float = 10.0
 
+    # Student authentication. When AUTH_REQUIRED is true, every learner endpoint needs a bearer token and
+    # a learner can only access their own data. Set AUTH_SECRET in production.
+    AUTH_REQUIRED: bool = True
+    AUTH_SECRET: str = ""
+    AUTH_TOKEN_MINUTES: int = 480
+
     # Faculty endpoints: header X-Faculty-Key must match when set. When unset, access is allowed
     # only in APP_ENV=development.
     FACULTY_API_KEY: str = ""

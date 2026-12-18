@@ -1,11 +1,12 @@
 import apiClient from './apiClient';
+import { currentLearnerId } from './authStore';
 
 export const tutoringService = {
   /**
    * Requests a scaffolded hint (tiers 1-4) from the tutor. The backend uses the local Ollama
    * model when available and built-in templates otherwise. The result is wording, never a grade.
    */
-  async requestScaffold({ learnerId = 1, problemId, currentCode, requestedLevel, compilerError, failingTestInput }) {
+  async requestScaffold({ learnerId = currentLearnerId(), problemId, currentCode, requestedLevel, compilerError, failingTestInput }) {
     const res = await apiClient.post('/tutoring/hint', {
       student_id: learnerId,
       activity_id: problemId,

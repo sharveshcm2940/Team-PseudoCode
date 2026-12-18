@@ -77,6 +77,8 @@ class MasteryResponse(BaseModel):
 
 
 class ConceptFinding(BaseModel):
+    concept_id: str = Field(description="Stable concept identifier (same as topic_code)")
+    model_version: str = ""
     topic_id: int
     topic_code: str
     topic_name: str
@@ -96,6 +98,8 @@ class ConceptFinding(BaseModel):
 
 
 class ErrorFinding(BaseModel):
+    concept_id: Optional[str] = None
+    model_version: str = ""
     rule_code: str
     name: str
     category: Optional[str] = None

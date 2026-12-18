@@ -4,7 +4,7 @@ Integrates the Ollama-based AI Tutoring infrastructure with progressive scaffold
 Web/Mobile misconception diagnosis backed by `ml_models`.
 """
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -18,6 +18,7 @@ from app.ai_tutor import (
     tutor_orchestrator,
 )
 from app.content.web_misconceptions import get_default_web_rules
+from app.core.auth import get_auth_learner_id, resolve_learner
 from app.core.database import get_db
 from app.intelligence.misconception_engine import MisconceptionEngine
 from app.intelligence.scaffolding import ProgressiveScaffoldingEngine
@@ -54,7 +55,9 @@ async def get_ai_tutor_health():
 async def request_socratic_hint(
     payload: HintRequest,
     db: Session = Depends(get_db),
+    auth_id: Optional[int] = Depends(get_auth_learner_id),
 ):
+    payload.student_id = resolve_learner(auth_id, payload.student_id)
     """
     Generates a single actionable hint aligned with the student's scaffold level (L1-L5).
     Falls back to deterministic Web/Mobile scaffolding if Ollama is unconfigured or unreachable.
@@ -73,7 +76,9 @@ async def request_socratic_hint(
 async def explain_code_error(
     payload: ErrorExplanationRequest,
     db: Session = Depends(get_db),
+    auth_id: Optional[int] = Depends(get_auth_learner_id),
 ):
+    payload.student_id = resolve_learner(auth_id, payload.student_id)
     """Explains verified validation/runtime errors without inventing hallucinations."""
     response = await tutor_orchestrator.explain_code_error(request=payload, db=db)
     return success_response(
@@ -89,7 +94,9 @@ async def explain_code_error(
 async def simplify_web_concept(
     payload: ConceptSimplificationRequest,
     db: Session = Depends(get_db),
+    auth_id: Optional[int] = Depends(get_auth_learner_id),
 ):
+    payload.student_id = resolve_learner(auth_id, payload.student_id)
     """Simplifies a Web/Mobile development concept using real-world analogies and minimal HTML/CSS/JS examples."""
     response = await tutor_orchestrator.simplify_concept(request=payload, db=db)
     return success_response(
@@ -105,7 +112,9 @@ async def simplify_web_concept(
 async def generate_targeted_practice(
     payload: PracticeQuestionRequest,
     db: Session = Depends(get_db),
+    auth_id: Optional[int] = Depends(get_auth_learner_id),
 ):
+    payload.student_id = resolve_learner(auth_id, payload.student_id)
     """Generates structured formative Web & Mobile questions targeting student gaps."""
     response = await tutor_orchestrator.generate_targeted_practice(request=payload, db=db)
     return success_response(
@@ -121,7 +130,9 @@ async def generate_targeted_practice(
 async def get_scaffolding_hint(
     payload: ScaffoldingRequest,
     db: Session = Depends(get_db),
+    auth_id: Optional[int] = Depends(get_auth_learner_id),
 ):
+    payload.learner_id = resolve_learner(auth_id, payload.learner_id)
     """Backwards-compatible endpoint for progressive hints (Tiers 1-4)."""
     activity_obj = db.query(Activity).filter(Activity.id == payload.problem_id).first()
     if not activity_obj:
@@ -176,7 +187,7 @@ async def get_scaffolding_hint(
 # 7. Cognitive Misconception Diagnosis Route
 # ==========================================
 @router.post("/diagnose", response_model=ApiResponse[DiagnosisResponse], summary="Diagnose Web & Mobile code patterns")
-def diagnose_code(payload: DiagnosisRequest):
+def diagnose_code(payload: DiagnosisRequest, auth_id: Optional[int] = Depends(get_auth_learner_id)):
     """Evaluates student code and validator/runtime errors against the Web & Mobile diagnostic rule catalog."""
     diagnosed = diagnostic_engine.diagnose(
         code=payload.code,

@@ -35,7 +35,7 @@ export default function QuizPage() {
     setStarting(true);
     setError(null);
     try {
-      const res = await assessmentService.startSession(1);
+      const res = await assessmentService.startSession();
       const s = res.data;
       endAt.current = Date.now() + s.seconds_remaining * 1000;
       setSession(s);
@@ -61,7 +61,7 @@ export default function QuizPage() {
       setRemaining(left);
       if (left === 0) {
         setTimeUp(true);
-        assessmentService.finishSession(session.session_id, 1).catch(() => {});
+        assessmentService.finishSession(session.session_id).catch(() => {});
       }
     }, 500);
     return () => clearInterval(t);
@@ -138,7 +138,7 @@ export default function QuizPage() {
             <div className="flex justify-end">
               <Button
                 onClick={() => {
-                  if (index + 1 >= items.length) assessmentService.finishSession(session.session_id, 1).catch(() => {});
+                  if (index + 1 >= items.length) assessmentService.finishSession(session.session_id).catch(() => {});
                   setIndex((i) => i + 1);
                 }}
               >

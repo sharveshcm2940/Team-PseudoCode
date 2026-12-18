@@ -5,6 +5,8 @@ Aggregates modular routes for health, concepts, problems, execution, tutoring, a
 
 from fastapi import APIRouter
 from app.routes.assessment_routes import router as assessment_router
+from app.routes.attempt_routes import router as attempt_router
+from app.routes.auth_routes import router as auth_router
 from app.routes.concept_routes import router as concept_router
 from app.routes.course_routes import router as course_router
 from app.routes.execution_routes import router as execution_router
@@ -25,3 +27,5 @@ api_v1_router.include_router(learner_router, prefix="/learners", tags=["Learner 
 api_v1_router.include_router(course_router, prefix="/courses", tags=["Courses & Topic Configuration"])
 api_v1_router.include_router(assessment_router, prefix="/assessments", tags=["Assessment Questions"])
 api_v1_router.include_router(faculty_router, prefix="/faculty", tags=["Faculty"])
+api_v1_router.include_router(auth_router, prefix="/auth", tags=["Authentication"])
+api_v1_router.include_router(attempt_router, prefix="/attempts", tags=["Attempts"])

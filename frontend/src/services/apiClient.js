@@ -4,6 +4,7 @@
  */
 
 import axios from 'axios';
+import { authStore, getToken } from './authStore';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
@@ -19,7 +20,8 @@ export const apiClient = axios.create({
 // Request Interceptor
 apiClient.interceptors.request.use(
   (config) => {
-    // You can attach authentication tokens (JWT) here in future auth phases
+    const token = getToken();
+    if (token) config.headers.Authorization = `Bearer ${token}`;
     return config;
   },
   (error) => {
@@ -34,6 +36,8 @@ apiClient.interceptors.response.use(
     return response.data;
   },
   (error) => {
+    if (error.response?.status === 401 && getToken()) authStore.clear(); // expired or invalid session
+
     let normalizedError = {
       success: false,
       message: 'Network or server communication failure',

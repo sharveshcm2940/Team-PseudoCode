@@ -6,6 +6,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
+from app.core.auth import get_auth_learner_id, resolve_learner
 from app.core.database import get_db
 from app.models.activity import Activity
 from app.models.attempt import Attempt
@@ -34,14 +36,17 @@ router = APIRouter()
 
 
 @router.get("/{learner_id}/profile", response_model=ApiResponse[LearnerProfileResponse], summary="Get student mastery profile")
-def get_learner_profile(learner_id: int, db: Session = Depends(get_db)):
+def get_learner_profile(learner_id: int, db: Session = Depends(get_db), auth_id: Optional[int] = Depends(get_auth_learner_id)):
+    learner_id = resolve_learner(auth_id, learner_id)
     """
     Returns student profile along with BKT cognitive mastery values across all syllabus units.
     Avoids collapsing mastery into a single score.
     """
     student_obj = db.query(Student).filter(Student.id == learner_id).first()
+    if not student_obj and settings.AUTH_REQUIRED:
+        raise ResourceNotFoundException("Learner", learner_id)
     if not student_obj:
-        # Create a candidate record if none exists yet
+        # Legacy (AUTH_REQUIRED=false) mode: create a candidate record if none exists yet
         student_obj = Student(
             external_id=f"WM00{learner_id}",
             full_name="Enrolled Candidate",
@@ -98,7 +103,8 @@ def get_learner_profile(learner_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/{learner_id}/mastery", response_model=ApiResponse[MasteryResponse], summary="Estimated mastery per topic")
-def get_learner_mastery(learner_id: int, db: Session = Depends(get_db)):
+def get_learner_mastery(learner_id: int, db: Session = Depends(get_db), auth_id: Optional[int] = Depends(get_auth_learner_id)):
+    learner_id = resolve_learner(auth_id, learner_id)
     """Per-topic BKT estimates. These are estimates from attempt history, not grades."""
     topics = db.query(Topic).join(Unit).order_by(Unit.unit_number, Topic.order_index).all()
     states = {s.topic_id: s for s in db.query(LearnerSkillState).filter(LearnerSkillState.student_id == learner_id).all()}
@@ -128,7 +134,9 @@ def get_learner_attempts(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
+    auth_id: Optional[int] = Depends(get_auth_learner_id),
 ):
+    learner_id = resolve_learner(auth_id, learner_id)
     q = (
         db.query(Attempt, Activity)
         .join(Activity, Attempt.activity_id == Activity.id)
@@ -169,6 +177,7 @@ def get_learner_attempts(
 
 
 @router.get("/{learner_id}/report", response_model=ApiResponse[KnowledgeGapReport], summary="Knowledge-gap report")
-def get_knowledge_gap_report(learner_id: int, db: Session = Depends(get_db)):
+def get_knowledge_gap_report(learner_id: int, db: Session = Depends(get_db), auth_id: Optional[int] = Depends(get_auth_learner_id)):
+    learner_id = resolve_learner(auth_id, learner_id)
     """Evidence-linked concept findings, recurring errors and next diagnostic priorities."""
     return success_response(data=build_report(db, learner_id), message="Knowledge-gap report generated")

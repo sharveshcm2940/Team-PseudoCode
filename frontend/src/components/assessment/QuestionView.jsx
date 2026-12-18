@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
 import { assessmentService } from '../../services/assessmentService';
 import Button from '../ui/Button';
+import Rich from '../ui/RichText';
+import { currentLearnerId } from '../../services/authStore';
 import Badge from '../ui/Badge';
 
 const FORMAT_LABEL = {
@@ -12,35 +14,12 @@ const FORMAT_LABEL = {
   scenario: 'Scenario',
 };
 
-/** Renders `text` with `inline code` and ```fenced``` blocks as safe React nodes (no HTML injection). */
-function Rich({ text }) {
-  const parts = text.split(/(```[\s\S]*?```)/g);
-  return (
-    <>
-      {parts.map((part, i) => {
-        if (part.startsWith('```')) {
-          const code = part.replace(/^```\w*\n?/, '').replace(/```$/, '');
-          return <pre key={i} className="my-2 p-3 rounded bg-slate-900 text-emerald-300 font-mono text-xs overflow-x-auto"><code>{code}</code></pre>;
-        }
-        return (
-          <span key={i} className="whitespace-pre-line">
-            {part.split(/(`[^`]+`|\*\*[^*]+\*\*)/g).map((seg, j) =>
-              seg.startsWith('`') ? <code key={j} className="px-1 rounded bg-slate-100 font-mono text-[0.85em]">{seg.slice(1, -1)}</code>
-              : seg.startsWith('**') ? <strong key={j}>{seg.slice(2, -2)}</strong>
-              : seg
-            )}
-          </span>
-        );
-      })}
-    </>
-  );
-}
 
 /**
  * One question. Grading happens on the server; this component never sees the answer key.
  * `onResult(result)` fires after a graded submission so a parent (e.g. the quiz) can advance.
  */
-export default function QuestionView({ problem, onResult, learnerId = 1, sessionId = null, onError }) {
+export default function QuestionView({ problem, onResult, learnerId = currentLearnerId(), sessionId = null, onError }) {
   const q = problem.question;
   const [selected, setSelected] = useState([]);
   const [text, setText] = useState('');

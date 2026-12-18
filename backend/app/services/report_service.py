@@ -120,6 +120,8 @@ def build_report(db: Session, learner_id: int) -> KnowledgeGapReport:
             change = "UNCHANGED"
         concepts.append(
             ConceptFinding(
+                concept_id=t.code,
+                model_version=DIAGNOSTIC_VERSION,
                 topic_id=t.id,
                 topic_code=t.code,
                 topic_name=t.name,
@@ -159,6 +161,8 @@ def build_report(db: Session, learner_id: int) -> KnowledgeGapReport:
             state, conf = "ONE_OFF_ERROR", "low"
         errors.append(
             ErrorFinding(
+                concept_id=topic_by_id[top_topic_id].code if top_topic_id in topic_by_id else None,
+                model_version=DIAGNOSTIC_VERSION,
                 rule_code=code,
                 name=d["name"],
                 category=d.get("category"),

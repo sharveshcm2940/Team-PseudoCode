@@ -57,3 +57,11 @@ def _offline_llm(monkeypatch):
     from app.ai_tutor.ollama_client import ollama_client
 
     monkeypatch.setattr(ollama_client, "base_url", "http://127.0.0.1:9")
+
+
+@pytest.fixture(autouse=True)
+def _auth_off_by_default(request, monkeypatch):
+    """Legacy tests send learner ids directly. Tests marked `auth` run with real authentication."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "AUTH_REQUIRED", request.node.get_closest_marker("auth") is not None)

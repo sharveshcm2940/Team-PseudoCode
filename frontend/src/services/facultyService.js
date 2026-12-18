@@ -16,6 +16,18 @@ export const facultyService = {
   async studentReport(learnerId) {
     return await apiClient.get(`/faculty/students/${learnerId}/report`, { headers: headers() });
   },
+  async listActivities() {
+    return await apiClient.get('/faculty/activities', { headers: headers() });
+  },
+  async setVisibility(activityId, hiddenIds) {
+    return await apiClient.put(`/faculty/activities/${activityId}/visibility`, { hidden_ids: hiddenIds }, { headers: headers() });
+  },
+  async getQuizSettings() {
+    return await apiClient.get('/faculty/quiz-settings', { headers: headers() });
+  },
+  async setQuizSettings(timeLimitMinutes) {
+    return await apiClient.put('/faculty/quiz-settings', { time_limit_minutes: timeLimitMinutes }, { headers: headers() });
+  },
   async review(learnerId, { ruleCode, decision, note }) {
     return await apiClient.post(`/faculty/students/${learnerId}/reviews`, { rule_code: ruleCode, decision, note }, { headers: headers() });
   },

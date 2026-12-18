@@ -36,3 +36,14 @@ class DiagnosisReview(Base):
     decision = Column(String(20), nullable=False)  # CONFIRMED | DISMISSED
     note = Column(String(500), nullable=True)
     reviewed_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class SubmissionVersion(Base):
+    """Which version of the checks a submission was graded against, so past results stay explainable."""
+
+    __tablename__ = "submission_versions"
+
+    code_submission_id = Column(Integer, ForeignKey("code_submissions.id", ondelete="CASCADE"), primary_key=True)
+    tests_sha256 = Column(String(64), nullable=False)
+    grader = Column(String(40), nullable=False)  # e.g. static_html, static_css, runner_js, runner_sql
+    recorded_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)

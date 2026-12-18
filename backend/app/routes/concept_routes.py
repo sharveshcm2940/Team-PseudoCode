@@ -2,11 +2,12 @@
 Curriculum and Concept/Topic routes for Web and Mobile Application Development.
 """
 
-from typing import List
+from typing import List, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
+from app.core.auth import get_auth_learner_id, resolve_learner
 from app.core.database import get_db
 from app.models.topic import Topic
 from app.models.unit import Unit
@@ -20,12 +21,14 @@ router = APIRouter()
 
 @router.get("", response_model=ApiResponse[List[ConceptWithProblemCount]], summary="List all Web & Mobile curriculum concepts")
 def get_topics(
-    learner_id: int = Query(default=1, description="Student ID to overlay current mastery status"),
+    learner_id: Optional[int] = Query(default=None, description="Student ID to overlay current mastery status"),
     db: Session = Depends(get_db),
+    auth_id: Optional[int] = Depends(get_auth_learner_id),
 ):
     """
     Returns list of all syllabus topics with activity count and student's current BKT mastery probability.
     """
+    learner_id = resolve_learner(auth_id, learner_id)
     topics = db.query(Topic).join(Unit).order_by(Unit.unit_number, Topic.order_index).all()
 
     # Fetch learner knowledge states

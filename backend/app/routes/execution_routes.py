@@ -5,17 +5,20 @@ BKT LearnerSkillState updates, and Team 2 ML diagnostic inference.
 """
 
 from datetime import datetime, timezone
+import hashlib
 import json
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.content.web_misconceptions import get_default_web_rules
+from app.core.auth import get_auth_learner_id, resolve_learner
 from app.core.database import get_db
 from app.crud.crud_skill_state import learner_skill_state
 from app.intelligence.intervention_selector import AdaptiveInterventionSelector
 from app.intelligence.misconception_engine import MisconceptionEngine
 from app.models.activity import Activity
+from app.models.assessment_session import SubmissionVersion
 from app.models.attempt import Attempt
 from app.models.code_submission import CodeSubmission
 from app.models.execution_result import ExecutionResult
@@ -140,7 +143,9 @@ async def _evaluate_code_against_test_cases(
 async def run_code(
     payload: CodeSubmissionRequest,
     db: Session = Depends(get_db),
+    auth_id: Optional[int] = Depends(get_auth_learner_id),
 ):
+    payload.learner_id = resolve_learner(auth_id, payload.learner_id)
     """
     Dry-run validation/execution endpoint for HTML, CSS, JavaScript, or SQL submissions.
     Does not finalize or lock official assessment scores.
@@ -183,7 +188,9 @@ async def run_code(
 async def submit_code(
     payload: CodeSubmissionRequest,
     db: Session = Depends(get_db),
+    auth_id: Optional[int] = Depends(get_auth_learner_id),
 ):
+    payload.learner_id = resolve_learner(auth_id, payload.learner_id)
     """
     Submits Web/Mobile code for evaluation.
     Persists Attempt, CodeSubmission, and ExecutionResult.
@@ -234,6 +241,8 @@ async def submit_code(
     )
     db.add(code_sub)
     db.flush()
+    grader = {"html": "static_html", "css": "static_css"}.get(payload.language.lower(), f"runner_{payload.language.lower()}")
+    db.add(SubmissionVersion(code_submission_id=code_sub.id, tests_sha256=hashlib.sha256((activity_obj.test_cases_json or "").encode()).hexdigest(), grader=grader))
 
     # 3. Persist ExecutionResult
     exec_record = ExecutionResult(
@@ -329,7 +338,8 @@ async def submit_code(
 
 
 @router.get("/history/{student_id}", response_model=ApiResponse[List[SubmissionResponse]], summary="Get student submission history")
-def get_submission_history(student_id: int, db: Session = Depends(get_db)):
+def get_submission_history(student_id: int, db: Session = Depends(get_db), auth_id: Optional[int] = Depends(get_auth_learner_id)):
+    student_id = resolve_learner(auth_id, student_id)
     """Retrieves all past code submissions and execution outcomes for a student."""
     submissions = (
         db.query(CodeSubmission)

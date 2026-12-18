@@ -14,12 +14,18 @@ export default function FacultyPage() {
   const [report, setReport] = useState(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [activities, setActivities] = useState([]);
+  const [limit, setLimit] = useState('');
+  const [notice, setNotice] = useState(null);
 
   const load = useCallback(async () => {
     setError(null);
     try {
       const res = await facultyService.overview();
       setData(res.data);
+      const [acts, qs] = await Promise.all([facultyService.listActivities(), facultyService.getQuizSettings()]);
+      setActivities(acts.data);
+      setLimit(String(qs.data.time_limit_minutes));
     } catch (e) {
       setData(null);
       setError(e.status === 403 ? 'Access denied. Enter the faculty key.' : e.message || 'Unable to load the overview.');
@@ -34,6 +40,34 @@ export default function FacultyPage() {
       setReport((await facultyService.studentReport(row.learner_id)).data);
     } catch (e) {
       setError(e.message);
+    }
+  };
+
+  const saveLimit = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await facultyService.setQuizSettings(Number(limit));
+      setNotice('Time limit saved. It applies to quizzes started from now on.');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleCheck = async (activity, checkId) => {
+    const hidden = new Set(activity.checks.filter((c) => c.hidden).map((c) => c.id));
+    if (hidden.has(checkId)) hidden.delete(checkId);
+    else hidden.add(checkId);
+    setBusy(true);
+    try {
+      await facultyService.setVisibility(activity.id, [...hidden]);
+      setActivities((await facultyService.listActivities()).data);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -114,6 +148,35 @@ export default function FacultyPage() {
             </table></div>
           </section>
         </>
+      )}
+
+      {data && (
+        <section aria-labelledby="cfg-h" className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+          <h2 id="cfg-h" className="text-sm font-bold text-slate-800">Assessment settings</h2>
+          <div className="flex flex-wrap items-end gap-2 text-xs">
+            <label className="space-y-1">Quick Check time limit (minutes)
+              <input type="number" min={1} max={180} value={limit} onChange={(e) => setLimit(e.target.value)} className="block w-28 border border-slate-300 rounded px-2 py-1.5" />
+            </label>
+            <Button size="sm" variant="secondary" disabled={busy || !limit} onClick={saveLimit}>Save</Button>
+            {notice && <span role="status" className="text-emerald-700">{notice}</span>}
+          </div>
+          <div className="space-y-3">
+            <h3 className="text-xs font-semibold text-slate-700">Checks shown to learners (untick to hide)</h3>
+            {activities.map((a) => (
+              <fieldset key={a.id} className="border border-slate-200 rounded-lg p-3">
+                <legend className="px-1 text-xs font-medium text-slate-800">{a.title}</legend>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {a.checks.map((c) => (
+                    <label key={c.id} className="flex items-center gap-1.5 text-2xs text-slate-600">
+                      <input type="checkbox" checked={!c.hidden} disabled={busy} onChange={() => toggleCheck(a, c.id)} />
+                      {c.description}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+          </div>
+        </section>
       )}
 
       {selected && (

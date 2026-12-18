@@ -18,10 +18,10 @@ export default function AnalyticsPage() {
     let cancelled = false;
     (async () => {
       try {
-        await learnerService.getProfile(1);
+        await learnerService.getProfile();
         const [m, h] = await Promise.all([
-          learnerService.getMastery(1),
-          learnerService.getAttempts(1, { topicId: topicId || null, limit: PAGE, offset }),
+          learnerService.getMastery(),
+          learnerService.getAttempts(undefined, { topicId: topicId || null, limit: PAGE, offset }),
         ]);
         if (cancelled) return;
         setMastery(m.data.topics);
@@ -48,7 +48,7 @@ export default function AnalyticsPage() {
     );
   }
 
-  const chartData = mastery.map((t) => ({
+  const chartData = mastery.filter((t) => t.total_attempts > 0).map((t) => ({
     name: t.topic_name,
     mastery: Math.round(t.estimated_mastery * 100),
     attempts: t.total_attempts,
@@ -65,14 +65,14 @@ export default function AnalyticsPage() {
         </div>
         <p className="text-xs text-slate-600 mt-1">
           Estimated mastery per topic (Bayesian Knowledge Tracing over your attempts). It is an estimate, not a test score.
-          Topics with no attempts start at a default prior.
+          Topics you have not practised are not shown.
         </p>
       </div>
 
       <section aria-labelledby="chart-h" className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
         <h2 id="chart-h" className="text-sm font-bold text-slate-800">Estimated mastery by topic</h2>
-        {!hasAttempts && <p className="text-xs text-slate-500">No attempts yet, so these values are only the starting prior.</p>}
-        <div className="h-80" role="img" aria-label="Bar chart of estimated mastery per topic">
+        {!hasAttempts && <p className="text-xs text-slate-500">No attempts yet. Topics appear here once you have practised them.</p>}
+        {hasAttempts && <div className="h-80" role="img" aria-label="Bar chart of estimated mastery per topic">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ left: 0, right: 8, bottom: 70 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -82,7 +82,7 @@ export default function AnalyticsPage() {
               <Bar dataKey="mastery" fill="#4338ca" radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
-        </div>
+        </div>}
       </section>
 
       {timeline.length > 1 && (

@@ -190,3 +190,60 @@ def test_faculty_access_overview_review_and_export(client, db_session, monkeypat
     monkeypatch.setattr(settings, "FACULTY_API_KEY", "")
     monkeypatch.setattr(settings, "APP_ENV", "production")
     assert client.get("/api/v1/faculty/overview").status_code == 403
+
+
+def test_unified_attempt_endpoint_code_and_question(client, db_session):
+    from app.content.assessment_items import seed_assessment_items
+
+    _seed(db_session)
+    seed_assessment_items(db_session)
+    client.get("/api/v1/learners/1/profile")
+    ids = {p["slug"]: p["id"] for p in client.get("/api/v1/problems").json()["data"]}
+
+    q = client.post("/api/v1/attempts", json={"learner_id": 1, "activity_id": ids["q-js-const"], "answer": {"selected": ["c"]}}).json()["data"]
+    assert q["correct"] is True and q["mastery"]["is_estimate"] and q["attempt_id"] > 0
+
+    bad = client.post("/api/v1/attempts", json={"learner_id": 1, "activity_id": 1, "answer": {"code": "<form><input></form>", "language": "html"}}).json()["data"]
+    assert bad["correct"] is False and bad["diagnosis"] and bad["evaluation"]["total_tests"] > 0
+    assert bad["mastery"]["status"] in ("emerging", "developing", "mastered")
+    assert client.post("/api/v1/attempts", json={"learner_id": 1, "activity_id": 9999, "answer": {}}).status_code == 404
+
+
+def test_question_bank_has_five_items_per_concept(client, db_session):
+    from collections import Counter
+    from app.content.assessment_items import ASSESSMENT_ITEMS
+
+    counts = Counter(i["topic_code"] for i in ASSESSMENT_ITEMS)
+    assert len(counts) == 6 and all(n >= 5 for n in counts.values())
+    assert {i["format"] for i in ASSESSMENT_ITEMS} == {"mcq", "multi_select", "output_prediction", "debugging", "scenario"}
+    assert len({i["slug"] for i in ASSESSMENT_ITEMS}) == len(ASSESSMENT_ITEMS)
+    for i in ASSESSMENT_ITEMS:  # every keyed answer must exist among the options
+        if i["format"] != "output_prediction":
+            assert set(i["correct"]) <= {o["id"] for o in i["options"]}
+
+
+def test_faculty_visibility_and_quiz_settings(client, db_session):
+    _seed(db_session)
+    acts = client.get("/api/v1/faculty/activities").json()["data"]
+    a1 = next(a for a in acts if a["id"] == 1)
+    assert any(c["hidden"] for c in a1["checks"]) and any(not c["hidden"] for c in a1["checks"])
+    ids = [c["id"] for c in a1["checks"]]
+    assert client.put("/api/v1/faculty/activities/1/visibility", json={"hidden_ids": ids}).status_code == 200
+    assert client.get("/api/v1/problems/1").json()["data"]["sample_test_cases"] == []
+    assert client.put("/api/v1/faculty/activities/1/visibility", json={"hidden_ids": [999]}).status_code == 422
+
+    assert client.put("/api/v1/faculty/quiz-settings", json={"time_limit_minutes": 5}).status_code == 200
+    assert client.put("/api/v1/faculty/quiz-settings", json={"time_limit_minutes": 0}).status_code == 422
+    client.get("/api/v1/learners/1/profile")
+    s = client.post("/api/v1/assessments/sessions", json={"learner_id": 1}).json()["data"]
+    assert s["time_limit_minutes"] == 5 and 290 <= s["seconds_remaining"] <= 300
+
+
+def test_submission_records_tests_version(client, db_session):
+    from app.models.assessment_session import SubmissionVersion
+
+    _seed(db_session)
+    client.get("/api/v1/learners/1/profile")
+    _submit(client, 1, "<form></form>", "html")
+    v = db_session.query(SubmissionVersion).first()
+    assert v and len(v.tests_sha256) == 64 and v.grader == "static_html"

@@ -28,8 +28,8 @@ export default function ReportPage() {
     let cancelled = false;
     (async () => {
       try {
-        await learnerService.getProfile(1);
-        const res = await learnerService.getReport(1);
+        await learnerService.getProfile();
+        const res = await learnerService.getReport();
         if (!cancelled) setReport(res.data);
       } catch (err) {
         if (!cancelled) setError(err.message || 'Unable to generate the report.');
@@ -57,7 +57,7 @@ export default function ReportPage() {
   if (report.attempt_count === 0) {
     return (
       <div className="max-w-md mx-auto py-16 text-center space-y-3">
-        <FileSearch className="w-10 h-10 mx-auto text-slate-400" />
+        <FileSearch className="w-10 h-10 mx-auto text-slate-500" />
         <h2 className="text-base font-bold text-slate-800">No evidence yet</h2>
         <p className="text-xs text-slate-600">Submit at least one task in the Code Lab and the report will appear here.</p>
         <Link to="/workspace/1" className="text-xs font-medium text-indigo-700">Open the Code Lab</Link>
@@ -66,6 +66,7 @@ export default function ReportPage() {
   }
 
   const evidenced = report.concepts.filter((c) => c.evidence_count > 0);
+  const untouched = report.concepts.filter((c) => c.evidence_count === 0);
   return (
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -78,12 +79,12 @@ export default function ReportPage() {
         <div className="p-4 rounded-xl border border-slate-200 bg-white text-right">
           <p className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">Assessment score</p>
           <p className="text-2xl font-bold text-slate-900">{report.assessment_score}%</p>
-          <p className="text-2xs text-slate-400">Mean of latest score per task. Separate from mastery.</p>
+          <p className="text-2xs text-slate-500">Mean of latest score per task. Separate from mastery.</p>
         </div>
       </div>
 
       <p className="flex items-start gap-2 text-2xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3">
-        <Info className="w-4 h-4 shrink-0 text-slate-400" />
+        <Info className="w-4 h-4 shrink-0 text-slate-500" />
         Findings are inferences from your attempts and the failed checks listed as evidence. A failed check is a fact; a
         “possible misconception” is a hypothesis that needs confirming on reassessment.
       </p>
@@ -91,14 +92,14 @@ export default function ReportPage() {
       <section aria-labelledby="concepts-h" className="space-y-3">
         <h2 id="concepts-h" className="text-sm font-bold text-slate-800">Concept findings</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {report.concepts.map((c) => {
+          {evidenced.map((c) => {
             const s = STATE[c.diagnosis_state];
             return (
               <div key={c.topic_id} className="bg-white rounded-xl border border-slate-200 p-5 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-semibold text-slate-900">{c.topic_name}</h3>
-                    <p className="text-2xs text-slate-400">{c.module_title}</p>
+                    <p className="text-2xs text-slate-500">{c.module_title}</p>
                   </div>
                   <Badge variant={s.variant} size="sm">{s.label}</Badge>
                 </div>
@@ -119,6 +120,16 @@ export default function ReportPage() {
             );
           })}
         </div>
+        {untouched.length > 0 && (
+          <details className="text-xs text-slate-600">
+            <summary className="cursor-pointer font-medium">Not enough evidence yet ({untouched.length} topics)</summary>
+            <ul className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
+              {untouched.map((c) => (
+                <li key={c.topic_id}>{c.topic_name} <span className="text-slate-500">· {c.module_title}</span></li>
+              ))}
+            </ul>
+          </details>
+        )}
       </section>
 
       <section aria-labelledby="errors-h" className="space-y-3">

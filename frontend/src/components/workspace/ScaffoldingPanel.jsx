@@ -49,9 +49,9 @@ export default function ScaffoldingPanel({ onRequestHint, loading = false, activ
           >
             <div className="flex items-center justify-between">
               <span className="font-semibold">{t.name.split(':')[0]}</span>
-              <ChevronRight className="w-3 h-3 text-slate-400" />
+              <ChevronRight className="w-3 h-3 text-slate-500" />
             </div>
-            <p className="text-2xs text-slate-500 mt-0.5 line-clamp-1">{t.desc}</p>
+            <p className="text-2xs text-slate-600 mt-0.5 line-clamp-1">{t.desc}</p>
           </button>
         ))}
       </div>
@@ -79,7 +79,7 @@ export default function ScaffoldingPanel({ onRequestHint, loading = false, activ
               <code>{activeHint.code_snippet}</code>
             </pre>
           )}
-          <div className="pt-2 text-2xs text-slate-400 flex items-center justify-between border-t border-slate-200/60">
+          <div className="pt-2 text-2xs text-slate-500 flex items-center justify-between border-t border-slate-200/60">
             <span>{activeHint.is_llm_generated ? 'AI-generated hint (not a grade)' : 'Deterministic Pedagogical Template'}</span>
             <span className="font-mono">Tier {activeHint.level}/4</span>
           </div>

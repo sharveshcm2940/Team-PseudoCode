@@ -43,8 +43,8 @@ http.createServer((req, res) => {
     if (tooBig) return;
     let payload;
     try { payload = JSON.parse(body); } catch { return send(res, 400, { error: 'invalid json' }); }
-    if (!['javascript', 'js', 'web'].includes(String(payload.language || '').toLowerCase())) {
-      return send(res, 200, { status: 'Unsupported Language', is_passed: false, stdout: '', stderr: `Runner supports JavaScript/DOM only (got '${payload.language}').`, compile_output: '', execution_time_ms: 0, error_type: 'UNSUPPORTED_LANGUAGE' });
+    if (!['javascript', 'js', 'web', 'sql'].includes(String(payload.language || '').toLowerCase())) {
+      return send(res, 200, { status: 'Unsupported Language', is_passed: false, stdout: '', stderr: `Runner supports JavaScript, DOM and SQL only (got '${payload.language}').`, compile_output: '', execution_time_ms: 0, error_type: 'UNSUPPORTED_LANGUAGE' });
     }
     if (running >= MAX_CONCURRENT) return send(res, 429, { error: 'runner busy' });
     running++;

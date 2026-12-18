@@ -18,10 +18,10 @@ export default function DashboardPage() {
     let cancelled = false;
     (async () => {
       try {
-        await learnerService.getProfile(1); // ensures the learner record exists
+        await learnerService.getProfile(); // ensures the learner record exists
         const [c, m, p] = await Promise.all([
           curriculumService.getCourseTopics(),
-          learnerService.getMastery(1),
+          learnerService.getMastery(),
           curriculumService.getProblems(),
         ]);
         if (cancelled) return;
@@ -103,27 +103,27 @@ export default function DashboardPage() {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <h3 className="text-sm font-semibold text-slate-900">{t.name}</h3>
-                        <p className="text-2xs text-slate-500 mt-0.5">{t.description}</p>
+                        <p className="text-2xs text-slate-500 mt-0.5">{(t.description || '').replaceAll('_', ' ')}</p>
                       </div>
                       <Badge size="sm">{t.difficulty_level}</Badge>
                     </div>
                     {ms && ms.total_attempts > 0 ? (
                       <ProgressBar value={pct} label={`Estimated mastery (${ms.total_attempts} attempt${ms.total_attempts === 1 ? '' : 's'})`} />
                     ) : (
-                      <p className="text-2xs text-slate-400">Not enough evidence yet — no attempts.</p>
+                      <p className="text-2xs text-slate-500">Not enough evidence yet — no attempts.</p>
                     )}
                     {t.prerequisite_codes.length > 0 && (
                       <p className="text-2xs text-slate-500">Builds on: {t.prerequisite_codes.join(', ')}</p>
                     )}
                     <div className="flex flex-wrap gap-2">
-                      {t.activity_ids.length === 0 && <span className="text-2xs text-slate-400">No activities configured yet.</span>}
+                      {t.activity_ids.length === 0 && <span className="text-2xs text-slate-500">No activities configured yet.</span>}
                       {t.activity_ids.map((id) => (
                         <Link
                           key={id}
                           to={`/workspace/${id}`}
                           className="inline-flex items-center text-xs font-medium text-indigo-700 hover:text-indigo-900"
                         >
-                          {problems[id]?.title || `Activity ${id}`}{problems[id] && problems[id].activity_type !== 'coding_exercise' && <span className="ml-1 text-2xs text-slate-400">(question)</span>}<ChevronRight className="w-3.5 h-3.5" />
+                          {problems[id]?.title || `Activity ${id}`}{problems[id] && problems[id].activity_type !== 'coding_exercise' && <span className="ml-1 text-2xs text-slate-500">(question)</span>}<ChevronRight className="w-3.5 h-3.5" />
                         </Link>
                       ))}
                     </div>

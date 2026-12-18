@@ -30,7 +30,7 @@ export default function TestResultsPanel({
           <p className="font-semibold text-slate-200 text-sm">
             {submitting ? 'Submitting to Assessment Engine...' : 'Checking your code...'}
           </p>
-          <p className="text-2xs text-slate-500">
+          <p className="text-2xs text-slate-400">
             Running structural validation on the server
           </p>
         </div>
@@ -40,10 +40,10 @@ export default function TestResultsPanel({
 
   if (!result) {
     return (
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center text-xs text-slate-500 space-y-2 shadow-xl">
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center text-xs text-slate-400 space-y-2 shadow-xl">
         <Terminal className="w-8 h-8 mx-auto text-slate-600" />
         <p className="font-medium text-slate-400">Execution Sandbox Idle</p>
-        <p className="text-2xs text-slate-500">
+        <p className="text-2xs text-slate-400">
           Click "Run Tests" to test against visible cases or "Submit Solution" for full evaluation.
         </p>
       </div>
@@ -84,7 +84,7 @@ export default function TestResultsPanel({
             </div>
             {result.execution_time_ms !== undefined && (
               <p className="text-2xs text-slate-400 font-mono flex items-center space-x-1 mt-0.5">
-                <Clock className="w-3 h-3 text-slate-500" />
+                <Clock className="w-3 h-3 text-slate-400" />
                 <span>Execution Time: {result.execution_time_ms} ms</span>
               </p>
             )}
@@ -95,7 +95,7 @@ export default function TestResultsPanel({
         {result.bkt_updated_mastery !== null && result.bkt_updated_mastery !== undefined && (
           <div className="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-indigo-950/40 border border-indigo-500/30 text-xs">
             <TrendingUp className="w-3.5 h-3.5 text-indigo-400" />
-            <span className="text-slate-400">BKT Mastery p(L):</span>
+            <span className="text-slate-400">Estimated mastery:</span>
             <span className="font-mono font-bold text-indigo-300">
               {(result.bkt_updated_mastery * 100).toFixed(1)}%
             </span>
@@ -180,7 +180,7 @@ export default function TestResultsPanel({
                 {selectedCase && (
                   <div className="bg-slate-950/80 rounded-lg p-4 border border-slate-800/80 space-y-3 font-mono text-xs">
                     <div>
-                      <span className="text-2xs uppercase tracking-wider text-slate-500 font-sans block mb-1">
+                      <span className="text-2xs uppercase tracking-wider text-slate-400 font-sans block mb-1">
                         Input
                       </span>
                       <div className="p-2.5 rounded bg-slate-900 border border-slate-800 text-slate-200">
@@ -190,7 +190,7 @@ export default function TestResultsPanel({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <span className="text-2xs uppercase tracking-wider text-slate-500 font-sans block mb-1">
+                        <span className="text-2xs uppercase tracking-wider text-slate-400 font-sans block mb-1">
                           Expected Output
                         </span>
                         <div className="p-2.5 rounded bg-slate-900 border border-slate-800 text-emerald-400 font-semibold">
@@ -199,7 +199,7 @@ export default function TestResultsPanel({
                       </div>
 
                       <div>
-                        <span className="text-2xs uppercase tracking-wider text-slate-500 font-sans block mb-1">
+                        <span className="text-2xs uppercase tracking-wider text-slate-400 font-sans block mb-1">
                           Actual Output
                         </span>
                         <div
@@ -230,7 +230,7 @@ export default function TestResultsPanel({
                 )}
               </div>
             ) : (
-              <div className="text-center py-6 text-slate-500 text-xs">
+              <div className="text-center py-6 text-slate-400 text-xs">
                 No test case outputs generated. Check the validation messages above.
               </div>
             )}
@@ -269,7 +269,7 @@ export default function TestResultsPanel({
             {!result.compile_error && !result.runtime_error && (
               <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono text-slate-400 space-y-1">
                 <p className="text-emerald-400 font-semibold">Build and execution exited with status code 0.</p>
-                <p className="text-2xs text-slate-500">All tests executed within bounded cpu and memory limits.</p>
+                <p className="text-2xs text-slate-400">All tests executed within bounded cpu and memory limits.</p>
               </div>
             )}
           </div>

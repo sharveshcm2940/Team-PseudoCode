@@ -64,3 +64,15 @@ network access.**
 
 `/api/v1/faculty/*` requires the header `X-Faculty-Key` matching `FACULTY_API_KEY`. If the key is unset, access is
 allowed only when `APP_ENV=development`. There is no student login yet, so treat every learner id as unauthenticated.
+
+## Authentication
+
+Students register and sign in at `/login`; every learner endpoint requires `Authorization: Bearer <token>` and a learner
+can only access their own data. Set `AUTH_SECRET` in production (otherwise a random per-process secret is used and tokens
+expire on restart). `AUTH_REQUIRED=false` restores the old trust-the-request behaviour for scripts and tests only.
+The full endpoint list is in `docs/api_contract.md`.
+
+## Production runner isolation
+
+`runner/Dockerfile` and `runner/docker-compose.yml` run the runner read-only, with all capabilities dropped, resource limits
+and on an internal network with no internet access. The backend must join that network (see the compose comments).

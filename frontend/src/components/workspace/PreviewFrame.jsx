@@ -24,7 +24,7 @@ const CONSOLE_BRIDGE = `
 })();`;
 
 /** Builds an inert srcdoc. index.html may be a full document or a body fragment. */
-function buildSrcDoc({ html, css, js }) {
+export function buildSrcDoc({ html, css, js }) {
   let bodyHtml = html;
   let headStyles = '';
   try {

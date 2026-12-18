@@ -20,6 +20,33 @@ const DEFAULT_PAGE = `<!doctype html><html><body>
 <p id="email-error"></p>
 </body></html>`;
 
+// SQL tasks: `input` is the seed script (CREATE/INSERT), `source_code` the student's single SELECT.
+// Rows are rendered as cells joined by '|' and rows joined by newlines. If the query has no ORDER BY
+// the row order is ignored.
+function runSql({ source_code, input, expected_output }, base, t0) {
+  const q = String(source_code).trim().replace(/;\s*$/, '');
+  const fail = (status, msg, type) => done({ ...base, status, is_passed: false, compile_output: type === 'VALIDATION_ERROR' ? msg : '', stderr: msg, error_type: type, execution_time_ms: Date.now() - t0 });
+  if (!/^(select|with)\b/i.test(q) || q.includes(';') || /\b(attach|detach|pragma|load_extension|vacuum|insert|update|delete|drop|create|alter|replace)\b/i.test(q)) {
+    return fail('Validation Error', 'Write a single read-only SELECT statement (no ;, PRAGMA, ATTACH or data changes).', 'VALIDATION_ERROR');
+  }
+  let rows;
+  try {
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(':memory:');
+    db.exec(String(input));
+    db.exec('PRAGMA query_only = ON');
+    rows = db.prepare(q).all();
+  } catch (e) {
+    return fail('Validation Error', `SQL error: ${e.message}`, 'VALIDATION_ERROR');
+  }
+  let lines = rows.map((r) => Object.values(r).map((v) => (v === null ? 'NULL' : String(v))).join('|'));
+  const want = String(expected_output).split('\n').filter((l) => l !== '' || String(expected_output) !== '');
+  if (!/\border\s+by\b/i.test(q)) { lines = [...lines].sort(); want.sort(); }
+  const observed = lines.join('\n');
+  const ok = observed === want.join('\n');
+  done({ ...base, status: ok ? 'Accepted' : 'Wrong Answer', is_passed: ok, stdout: observed, error_type: ok ? null : 'WRONG_ANSWER', execution_time_ms: Date.now() - t0 });
+}
+
 function done(obj) {
   process.stdout.write(JSON.stringify(obj));
   process.exit(0);
@@ -31,8 +58,9 @@ process.stdin.on('end', () => {
   const t0 = Date.now();
   let req;
   try { req = JSON.parse(chunks); } catch { return done({ status: 'Submission Rejected', is_passed: false, stderr: 'bad request', error_type: 'SUBMISSION_REJECTED' }); }
-  const { source_code = '', input = '', expected_output = '' } = req;
+  const { source_code = '', input = '', expected_output = '', language = 'javascript' } = req;
   const base = { stdout: '', stderr: '', compile_output: '' };
+  if (String(language).toLowerCase() === 'sql') return runSql(req, base, t0);
 
   const dom = new JSDOM(DEFAULT_PAGE, { runScripts: 'outside-only', pretendToBeVisual: false });
   const win = dom.window;
