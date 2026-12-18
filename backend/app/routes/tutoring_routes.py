@@ -1,6 +1,6 @@
 """
 Adaptive Tutoring and AI Scaffolding Routes (Web and Mobile Application Development).
-Integrates the Gemini AI Tutoring infrastructure with progressive scaffolding and
+Integrates the Ollama-based AI Tutoring infrastructure with progressive scaffolding and
 Web/Mobile misconception diagnosis backed by `ml_models`.
 """
 
@@ -42,7 +42,7 @@ diagnostic_engine = MisconceptionEngine(rules=get_default_web_rules())
 # ==========================================
 @router.get("/health", response_model=ApiResponse[Dict[str, Any]], summary="AI Tutoring subsystem status")
 async def get_ai_tutor_health():
-    """Returns the operational status of the Gemini API and AI Tutoring subsystem."""
+    """Returns the operational status of the Ollama and AI Tutoring subsystem."""
     health_data = await tutor_orchestrator.get_health_status()
     return success_response(data=health_data, message="AI Tutor health retrieved")
 
@@ -57,7 +57,7 @@ async def request_socratic_hint(
 ):
     """
     Generates a single actionable hint aligned with the student's scaffold level (L1-L5).
-    Falls back to deterministic Web/Mobile scaffolding if Gemini API is unconfigured or unreachable.
+    Falls back to deterministic Web/Mobile scaffolding if Ollama is unconfigured or unreachable.
     """
     response = await tutor_orchestrator.provide_scaffolded_hint(request=payload, db=db)
     return success_response(

@@ -20,5 +20,5 @@ def test_api_health_check(client):
     payload = response.json()
     assert payload["success"] is True
     assert payload["data"]["database_connected"] is True
-    assert "gemini" in payload["data"]["services"]
+    assert "ollama" in payload["data"]["services"]
     assert "web_runner" in payload["data"]["services"]

@@ -17,7 +17,7 @@ from app.ai_tutor.schemas import (
     PracticeQuestionRequest,
 )
 from app.ai_tutor.context_retriever import context_retriever, ContextRetriever
-from app.ai_tutor.gemini_client import gemini_client, GeminiClient
+from app.ai_tutor.ollama_client import ollama_client, OllamaClient
 from app.ai_tutor.hint_generator import hint_generator, HintGenerator
 from app.ai_tutor.error_explainer import error_explainer, ErrorExplainer
 from app.ai_tutor.concept_simplifier import concept_simplifier, ConceptSimplifier
@@ -35,14 +35,14 @@ class TutorOrchestrator:
     def __init__(
         self,
         retriever: Optional[ContextRetriever] = None,
-        client: Optional[GeminiClient] = None,
+        client: Optional[OllamaClient] = None,
         hints: Optional[HintGenerator] = None,
         explainer: Optional[ErrorExplainer] = None,
         simplifier: Optional[ConceptSimplifier] = None,
         practice: Optional[PracticeGenerator] = None,
     ):
         self.retriever = retriever or context_retriever
-        self.client = client or gemini_client
+        self.client = client or ollama_client
         self.hints = hints or HintGenerator(client=self.client)
         self.explainer = explainer or ErrorExplainer(client=self.client)
         self.simplifier = simplifier or ConceptSimplifier(client=self.client)
@@ -53,7 +53,7 @@ class TutorOrchestrator:
         client_health = await self.client.check_health()
         return {
             "orchestrator_status": "ready",
-            "gemini_api": client_health,
+            "llm": client_health,
             "teaching_invariants_enforced": True,
             "fallback_engine_available": True,
         }

@@ -6,7 +6,7 @@ Outputs validated, structured question models with explanations.
 
 from typing import Optional
 from app.ai_tutor.schemas import TutorContext, PracticeQuestionResponse
-from app.ai_tutor.gemini_client import gemini_client, GeminiClient
+from app.ai_tutor.ollama_client import ollama_client, OllamaClient
 from app.ai_tutor.prompt_templates import SYSTEM_TEACHING_INSTRUCTION, build_practice_question_prompt
 from app.ai_tutor.response_validator import ResponseValidator
 from app.core.logging import logger
@@ -17,8 +17,8 @@ class PracticeGenerator:
     Creates dynamic, concept-targeted practice items formatted as strict JSON.
     """
 
-    def __init__(self, client: Optional[GeminiClient] = None):
-        self.client = client or gemini_client
+    def __init__(self, client: Optional[OllamaClient] = None):
+        self.client = client or ollama_client
 
     async def generate_practice_questions(
         self,
@@ -35,7 +35,7 @@ class PracticeGenerator:
         if not self.client.is_configured:
             return ResponseValidator.get_fallback_practice_questions(
                 target_concept=concept,
-                reason="Gemini API key is unconfigured on the backend.",
+                reason="Ollama is not configured on the backend.",
             )
 
         prompt = build_practice_question_prompt(
@@ -60,7 +60,7 @@ class PracticeGenerator:
                     target_concept=concept,
                 )
             else:
-                logger.warning(f"Gemini practice generation failed: {result.get('error')}. Using fallback.")
+                logger.warning(f"Ollama practice generation failed: {result.get('error')}. Using fallback.")
                 return ResponseValidator.get_fallback_practice_questions(
                     target_concept=concept,
                     reason=result.get("error", "LLM generation returned empty response"),

@@ -49,3 +49,11 @@ def client(db_session):
         yield test_client
     app.dependency_overrides.clear()
 
+
+
+@pytest.fixture(autouse=True)
+def _offline_llm(monkeypatch):
+    """Tests must not depend on (or wait for) a real local Ollama server."""
+    from app.ai_tutor.ollama_client import ollama_client
+
+    monkeypatch.setattr(ollama_client, "base_url", "http://127.0.0.1:9")

@@ -19,7 +19,7 @@ FastAPI backend for the **IITPals / Team-PseudoCode** Intelligent Tutoring Syste
   - **HTML5 & CSS3:** Built-in deterministic static validation via Python's `html.parser` and CSS rule checks (`status: "static_only"` when `WEB_RUNNER_URL` is unset).
   - **JavaScript / DOM / API / SQL Runtime Execution:** Requires configuring an isolated external runner via `WEB_RUNNER_URL`. Untrusted student JS is never executed inside FastAPI, and unconfigured runtime execution explicitly reports `RUNNER_UNCONFIGURED` rather than faking results.
 - **AI Tutoring (`app/ai_tutor/` & `ml_models/llm_tutor.py`):**
-  - `app/ai_tutor/` supports Google Gemini (`GEMINI_API_KEY`) with deterministic Web & Mobile fallbacks when unconfigured.
+  - `app/ai_tutor/` uses a local Ollama model (`OLLAMA_BASE_URL`, `OLLAMA_MODEL`) with deterministic Web & Mobile fallbacks when Ollama is offline or the model is missing.
   - `ml_models/llm_tutor.py` supports local Ollama (`OLLAMA_BASE_URL`, `OLLAMA_MODEL`) with strict grounding metadata.
 
 ---
@@ -41,3 +41,26 @@ From `Team-PseudoCode/backend`:
 .\venv\Scripts\python.exe -m pytest -v
 .\venv\Scripts\python.exe -m pytest ml_models/tests -v
 ```
+
+---
+
+## JavaScript / DOM Runner (`runner/`)
+
+A small Node service that grades JavaScript and DOM tasks on the server. Start it with:
+
+```bash
+cd runner && npm install && npm start      # listens on http://127.0.0.1:8100
+# then set WEB_RUNNER_URL=http://127.0.0.1:8100 in backend/.env
+```
+
+Each test runs in a fresh Node child process with `--permission` (no file writes, no child processes), an empty
+environment, a hard timeout and blocked network/process modules, against a jsdom page. Test protocol: `input` is a
+JavaScript expression evaluated after the student's code (compared to `expected`; if it returns nothing, the page
+text is compared), or a bare token such as `strict_equality`, which checks that `expected` appears in the source.
+**This is process-level isolation for development. For production, run the runner inside a container or VM with no
+network access.**
+
+## Faculty access
+
+`/api/v1/faculty/*` requires the header `X-Faculty-Key` matching `FACULTY_API_KEY`. If the key is unset, access is
+allowed only when `APP_ENV=development`. There is no student login yet, so treat every learner id as unauthenticated.

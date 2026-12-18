@@ -26,7 +26,8 @@ from app.schemas.submission import (
     TestCaseResult,
 )
 from app.services.web_execution_service import web_execution_service
-from app.utilities.exceptions import ResourceNotFoundException
+from app.content.assessment_items import QUESTION_FORMATS
+from app.utilities.exceptions import AppException, ResourceNotFoundException
 from app.utilities.response import ApiResponse, success_response
 from ml_models.adapters import (
     evidence_event_from_backend_attempt,
@@ -147,6 +148,8 @@ async def run_code(
     activity_obj = db.query(Activity).filter(Activity.id == payload.problem_id).first()
     if not activity_obj:
         raise ResourceNotFoundException("Activity", payload.problem_id)
+    if activity_obj.activity_type in QUESTION_FORMATS:
+        raise AppException("This activity is a question. Use /assessments/answer.", status_code=400)
 
     raw_test_cases = json.loads(activity_obj.test_cases_json or "[]")
     eval_data = await _evaluate_code_against_test_cases(
@@ -189,6 +192,8 @@ async def submit_code(
     activity_obj = db.query(Activity).filter(Activity.id == payload.problem_id).first()
     if not activity_obj:
         raise ResourceNotFoundException("Activity", payload.problem_id)
+    if activity_obj.activity_type in QUESTION_FORMATS:
+        raise AppException("This activity is a question. Use /assessments/answer.", status_code=400)
 
     raw_test_cases = json.loads(activity_obj.test_cases_json or "[]")
     eval_data = await _evaluate_code_against_test_cases(

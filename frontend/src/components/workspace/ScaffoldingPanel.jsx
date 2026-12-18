@@ -7,10 +7,10 @@ export default function ScaffoldingPanel({ onRequestHint, loading = false, activ
   const [selectedTier, setSelectedTier] = useState(1);
 
   const tiers = [
-    { level: 1, name: 'Tier 1: Conceptual Orientation', desc: 'Reflective hints and boundary constraints' },
-    { level: 2, name: 'Tier 2: Algorithmic Blueprint', desc: 'Pseudocode and logical step flow' },
-    { level: 3, name: 'Tier 3: Concrete State Trace', desc: 'Sample input pointer & array transitions' },
-    { level: 4, name: 'Tier 4: Code Skeleton', desc: 'Scaffolded Java block with targeted blanks' },
+    { level: 1, name: 'Tier 1: Concept Prompt', desc: 'Which web concept is involved, and what to check' },
+    { level: 2, name: 'Tier 2: Targeted Hint', desc: 'Which element, selector or property to look at' },
+    { level: 3, name: 'Tier 3: Step-by-Step Walkthrough', desc: 'What happens in the browser, step by step' },
+    { level: 4, name: 'Tier 4: Code Skeleton', desc: 'A partial HTML/CSS/JS block with blanks to fill' },
   ];
 
   const handleRequest = (level) => {
@@ -80,7 +80,7 @@ export default function ScaffoldingPanel({ onRequestHint, loading = false, activ
             </pre>
           )}
           <div className="pt-2 text-2xs text-slate-400 flex items-center justify-between border-t border-slate-200/60">
-            <span>{activeHint.is_llm_generated ? 'Generated via Gemini Socratic Interface' : 'Deterministic Pedagogical Template'}</span>
+            <span>{activeHint.is_llm_generated ? 'AI-generated hint (not a grade)' : 'Deterministic Pedagogical Template'}</span>
             <span className="font-mono">Tier {activeHint.level}/4</span>
           </div>
         </div>

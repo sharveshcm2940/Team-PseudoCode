@@ -14,6 +14,19 @@ class TestCaseItem(BaseModel):
     explanation: Optional[str] = None
 
 
+class QuestionOption(BaseModel):
+    id: str
+    text: str
+
+
+class QuestionSpec(BaseModel):
+    """Public part of a question. The answer key is never included."""
+
+    format: str  # mcq | multi_select | output_prediction | debugging | scenario
+    multi: bool = False
+    options: List[QuestionOption] = []
+
+
 class ProblemSummary(BaseModel):
     id: int
     concept_id: int
@@ -22,6 +35,7 @@ class ProblemSummary(BaseModel):
     slug: str
     difficulty: str
     is_active: bool
+    activity_type: str = "coding_exercise"
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -39,4 +53,6 @@ class ProblemDetail(BaseModel):
     starter_code_java: str = ""
     sample_test_cases: List[TestCaseItem]
     is_active: bool
+    activity_type: str = "coding_exercise"
+    question: Optional[QuestionSpec] = None
     model_config = ConfigDict(from_attributes=True)

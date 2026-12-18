@@ -1,209 +1,152 @@
 import React, { useState, useEffect } from 'react';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  RadarChart,
-  PolarGrid,
-  PolarAngleAxis,
-  PolarRadiusAxis,
-  Radar,
-} from 'recharts';
-import { BarChart2, Activity, Award, CheckCircle2, TrendingUp } from 'lucide-react';
+import { BarChart2, AlertCircle } from 'lucide-react';
+import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts';
 import { learnerService } from '../services/learnerService';
-import StatCard from '../components/ui/StatCard';
-import ProgressBar from '../components/ui/ProgressBar';
 import Badge from '../components/ui/Badge';
 
+const PAGE = 10;
+
 export default function AnalyticsPage() {
-  const [profile, setProfile] = useState(null);
+  const [mastery, setMastery] = useState([]);
+  const [history, setHistory] = useState({ items: [], total: 0 });
+  const [topicId, setTopicId] = useState('');
+  const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    async function loadAnalytics() {
-      setLoading(true);
+    let cancelled = false;
+    (async () => {
       try {
-        const res = await learnerService.getProfile(1);
-        if (res.success) {
-          setProfile(res.data);
-        }
+        await learnerService.getProfile(1);
+        const [m, h] = await Promise.all([
+          learnerService.getMastery(1),
+          learnerService.getAttempts(1, { topicId: topicId || null, limit: PAGE, offset }),
+        ]);
+        if (cancelled) return;
+        setMastery(m.data.topics);
+        setHistory(h.data);
+        setError(null);
       } catch (err) {
-        console.error('Failed to load learner analytics:', err);
+        if (!cancelled) setError(err.message || 'Unable to load progress.');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
-    }
-    loadAnalytics();
-  }, []);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [topicId, offset]);
 
-  const chartData = (profile?.mastery_overview || []).map((item) => ({
-    name: item.concept_code.replace('IT22301-', ''),
-    fullName: item.concept_name,
-    mastery: item.mastery_percentage,
-    attempts: item.total_attempts,
-    successes: item.successful_attempts,
+  if (loading) return <p role="status" className="py-20 text-center text-xs text-slate-500">Loading progress...</p>;
+  if (error) {
+    return (
+      <div role="alert" className="max-w-md mx-auto py-16 text-center space-y-3">
+        <AlertCircle className="w-10 h-10 mx-auto text-rose-500" />
+        <p className="text-xs text-slate-600">{error}</p>
+      </div>
+    );
+  }
+
+  const chartData = mastery.map((t) => ({
+    name: t.topic_name,
+    mastery: Math.round(t.estimated_mastery * 100),
+    attempts: t.total_attempts,
   }));
-
-  const masteredCount = (profile?.mastery_overview || []).filter(
-    (item) => item.mastery_percentage >= 85
-  ).length;
+  const timeline = [...history.items].reverse().map((a, i) => ({ n: i + 1, score: a.score, title: a.activity_title }));
+  const hasAttempts = mastery.some((t) => t.total_attempts > 0);
 
   return (
     <div className="space-y-8">
-      {/* Header */}
       <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center space-x-2">
-              <BarChart2 className="w-5 h-5 text-indigo-700" />
-              <h1 className="text-xl font-bold text-slate-900">Knowledge State & Cognitive Analytics</h1>
-            </div>
-            <p className="text-xs text-slate-600 mt-1">
-              Bayesian Knowledge Tracing estimates of latent skill mastery across IT22301 syllabus topics.
-            </p>
-          </div>
-
-          {profile && (
-            <div className="flex items-center space-x-3 text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
-              <span className="font-semibold text-slate-800">{profile.learner.full_name}</span>
-              <span className="font-mono text-2xs text-slate-500">ID: {profile.learner.student_id}</span>
-            </div>
-          )}
+        <div className="flex items-center space-x-2">
+          <BarChart2 className="w-5 h-5 text-indigo-700" />
+          <h1 className="text-xl font-bold text-slate-900">Progress</h1>
         </div>
+        <p className="text-xs text-slate-600 mt-1">
+          Estimated mastery per topic (Bayesian Knowledge Tracing over your attempts). It is an estimate, not a test score.
+          Topics with no attempts start at a default prior.
+        </p>
       </div>
 
-      {/* Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          title="Overall Mastery Index"
-          value={`${profile?.overall_mastery_index || 20.0}%`}
-          subtitle="Aggregated BKT latent state"
-          icon={TrendingUp}
-        />
-        <StatCard
-          title="Mastered Units"
-          value={`${masteredCount} / ${profile?.mastery_overview?.length || 10}`}
-          subtitle="p(L) >= 0.85 threshold"
-          icon={Award}
-        />
-        <StatCard
-          title="Total Practice Runs"
-          value={profile?.mastery_overview?.reduce((acc, curr) => acc + curr.total_attempts, 0) || 0}
-          subtitle="Logged executions"
-          icon={Activity}
-        />
-        <StatCard
-          title="Model Specification"
-          value="Standard BKT"
-          subtitle="Corbin & Anderson Model"
-          icon={CheckCircle2}
-        />
-      </div>
+      <section aria-labelledby="chart-h" className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <h2 id="chart-h" className="text-sm font-bold text-slate-800">Estimated mastery by topic</h2>
+        {!hasAttempts && <p className="text-xs text-slate-500">No attempts yet, so these values are only the starting prior.</p>}
+        <div className="h-80" role="img" aria-label="Bar chart of estimated mastery per topic">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={chartData} margin={{ left: 0, right: 8, bottom: 70 }}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} />
+              <XAxis dataKey="name" interval={0} angle={-35} textAnchor="end" tick={{ fontSize: 10 }} height={80} />
+              <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 10 }} />
+              <Tooltip formatter={(v, n, p) => [`${v}% (${p.payload.attempts} attempts)`, 'Estimated mastery']} />
+              <Bar dataKey="mastery" fill="#4338ca" radius={[3, 3, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
 
-      {/* Visual Analytics Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Bar Chart: Mastery Percentage by Concept */}
-        <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">Mastery Distribution by Syllabus Concept</h2>
-            <p className="text-2xs text-slate-500">BKT probability percentage P(L_t) * 100</p>
-          </div>
-
-          <div className="h-72 w-full pt-2">
+      {timeline.length > 1 && (
+        <section aria-labelledby="tl-h" className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+          <h2 id="tl-h" className="text-sm font-bold text-slate-800">Score timeline (this page of attempts, oldest to newest)</h2>
+          <div className="h-56" role="img" aria-label="Line chart of attempt scores over time">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748b' }} angle={-25} textAnchor="end" />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#64748b' }} />
-                <Tooltip
-                  formatter={(val) => [`${val}%`, 'Mastery']}
-                  labelFormatter={(name, payload) => payload?.[0]?.payload?.fullName || name}
-                  contentStyle={{
-                    backgroundColor: '#0f172a',
-                    border: 'none',
-                    borderRadius: '8px',
-                    fontSize: '11px',
-                    color: '#f8fafc',
-                  }}
-                />
-                <Bar dataKey="mastery" fill="#4338ca" radius={[4, 4, 0, 0]} />
-              </BarChart>
+              <LineChart data={timeline} margin={{ left: 0, right: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="n" tick={{ fontSize: 10 }} />
+                <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 10 }} />
+                <Tooltip formatter={(v, n, p) => [`${v}%`, p.payload.title]} />
+                <Line type="monotone" dataKey="score" stroke="#4338ca" strokeWidth={2} dot />
+              </LineChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </section>
+      )}
 
-        {/* Radar Chart: Multi-dimensional Profile */}
-        <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">Cognitive Profile Radar</h2>
-            <p className="text-2xs text-slate-500">Multi-axis proficiency mapping</p>
+      <section aria-labelledby="hist-h" className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="hist-h" className="text-sm font-bold text-slate-800">Attempt history</h2>
+          <label className="text-xs text-slate-600 flex items-center gap-2">
+            Topic
+            <select
+              value={topicId}
+              onChange={(e) => { setOffset(0); setTopicId(e.target.value); }}
+              className="border border-slate-300 rounded px-2 py-1 text-xs bg-white"
+            >
+              <option value="">All topics</option>
+              {mastery.map((t) => <option key={t.topic_id} value={t.topic_id}>{t.topic_name}</option>)}
+            </select>
+          </label>
+        </div>
+        {history.items.length === 0 ? (
+          <p className="text-xs text-slate-500">No attempts to show.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="text-2xs uppercase text-slate-500 border-b border-slate-200">
+                <tr><th className="py-2 pr-3">Task</th><th className="pr-3">Topic</th><th className="pr-3">Result</th><th className="pr-3">Checks</th><th>When</th></tr>
+              </thead>
+              <tbody>
+                {history.items.map((a) => (
+                  <tr key={a.attempt_id} className="border-b border-slate-100">
+                    <td className="py-2 pr-3 font-medium text-slate-800">{a.activity_title}</td>
+                    <td className="pr-3 text-slate-600">{a.topic_name}</td>
+                    <td className="pr-3"><Badge size="sm" variant={a.is_correct ? 'success' : 'warning'}>{a.is_correct ? 'Passed' : 'Not yet'} • {a.score}%</Badge></td>
+                    <td className="pr-3 font-mono text-slate-600">{a.tests_passed ?? '–'}/{a.total_tests ?? '–'}</td>
+                    <td className="text-slate-500">{a.completed_at ? new Date(a.completed_at).toLocaleString() : '–'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-
-          <div className="h-72 w-full flex items-center justify-center">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart data={chartData}>
-                <PolarGrid stroke="#e2e8f0" />
-                <PolarAngleAxis dataKey="name" tick={{ fontSize: 9, fill: '#475569' }} />
-                <PolarRadiusAxis domain={[0, 100]} tick={{ fontSize: 8, fill: '#94a3b8' }} />
-                <Radar name="Mastery %" dataKey="mastery" stroke="#4338ca" fill="#4338ca" fillOpacity={0.25} />
-              </RadarChart>
-            </ResponsiveContainer>
+        )}
+        <div className="flex items-center justify-between text-xs text-slate-500">
+          <span>{history.total} attempt(s)</span>
+          <div className="flex gap-2">
+            <button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} className="px-2 py-1 border rounded disabled:opacity-40">Previous</button>
+            <button disabled={offset + PAGE >= history.total} onClick={() => setOffset(offset + PAGE)} className="px-2 py-1 border rounded disabled:opacity-40">Next</button>
           </div>
         </div>
-      </div>
-
-      {/* Concept Breakdown Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-          <h2 className="text-sm font-bold text-slate-900">Cognitive Parameters & Attempt Metrics</h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider text-2xs border-b border-slate-200">
-              <tr>
-                <th className="px-6 py-3 font-semibold">Concept Code</th>
-                <th className="px-6 py-3 font-semibold">Concept Name</th>
-                <th className="px-6 py-3 font-semibold">Category</th>
-                <th className="px-6 py-3 font-semibold">p(L) Probability</th>
-                <th className="px-6 py-3 font-semibold">Mastery Status</th>
-                <th className="px-6 py-3 font-semibold text-right">Attempts (Success/Total)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 font-mono text-slate-700">
-              {(profile?.mastery_overview || []).map((item) => (
-                <tr key={item.concept_id} className="hover:bg-slate-50/60 transition-colors">
-                  <td className="px-6 py-3.5 font-bold text-slate-900">{item.concept_code}</td>
-                  <td className="px-6 py-3.5 font-sans font-medium text-slate-800">{item.concept_name}</td>
-                  <td className="px-6 py-3.5 font-sans text-slate-500">{item.category}</td>
-                  <td className="px-6 py-3.5">
-                    <span className="font-bold text-indigo-700">{item.p_known.toFixed(3)}</span>
-                    <span className="text-slate-400 text-2xs ml-1.5">({item.mastery_percentage}%)</span>
-                  </td>
-                  <td className="px-6 py-3.5 font-sans">
-                    {item.mastery_percentage >= 85 ? (
-                      <Badge variant="success" size="sm">
-                        Mastered
-                      </Badge>
-                    ) : (
-                      <Badge variant="neutral" size="sm">
-                        In Progress
-                      </Badge>
-                    )}
-                  </td>
-                  <td className="px-6 py-3.5 text-right font-medium">
-                    {item.successful_attempts} / {item.total_attempts}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      </section>
     </div>
   );
 }
-

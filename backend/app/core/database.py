@@ -67,6 +67,9 @@ def init_db() -> None:
 
         with SessionLocal() as session:
             seed_initial_content(session)
+            from app.content.assessment_items import seed_assessment_items
+
+            seed_assessment_items(session)
     except Exception as seed_err:
         logger.warning(f"Could not auto-seed database: {seed_err}")
 

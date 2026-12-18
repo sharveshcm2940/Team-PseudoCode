@@ -1,214 +1,139 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Terminal, CheckCircle2, ChevronRight, Award, Target, Activity, AlertCircle } from 'lucide-react';
+import { BookOpen, Terminal, Target, Activity, AlertCircle, ChevronRight } from 'lucide-react';
 import { curriculumService } from '../services/curriculumService';
 import { learnerService } from '../services/learnerService';
 import StatCard from '../components/ui/StatCard';
 import ProgressBar from '../components/ui/ProgressBar';
 import Badge from '../components/ui/Badge';
-import Button from '../components/ui/Button';
 
 export default function DashboardPage() {
-  const [concepts, setConcepts] = useState([]);
-  const [problems, setProblems] = useState([]);
-  const [profile, setProfile] = useState(null);
+  const [course, setCourse] = useState(null);
+  const [mastery, setMastery] = useState({});
+  const [problems, setProblems] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    async function loadData() {
-      setLoading(true);
-      setError(null);
+    let cancelled = false;
+    (async () => {
       try {
-        const [cRes, pRes, profRes] = await Promise.all([
-          curriculumService.getConcepts(1),
+        await learnerService.getProfile(1); // ensures the learner record exists
+        const [c, m, p] = await Promise.all([
+          curriculumService.getCourseTopics(),
+          learnerService.getMastery(1),
           curriculumService.getProblems(),
-          learnerService.getProfile(1),
         ]);
-
-        if (cRes.success) setConcepts(cRes.data);
-        if (pRes.success) setProblems(pRes.data);
-        if (profRes.success) setProfile(profRes.data);
+        if (cancelled) return;
+        setCourse(c.data);
+        setMastery(Object.fromEntries(m.data.topics.map((t) => [t.topic_code, t])));
+        setProblems(Object.fromEntries(p.data.map((a) => [a.id, a])));
       } catch (err) {
-        console.error('Failed to load dashboard data:', err);
-        setError(err.message || 'Unable to connect to backend service.');
+        if (!cancelled) setError(err.message || 'Unable to reach the backend.');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
-    }
-    loadData();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  if (loading) return <p role="status" className="py-20 text-center text-xs text-slate-500">Loading course...</p>;
+  if (error || !course) {
+    return (
+      <div role="alert" className="max-w-md mx-auto py-16 text-center space-y-3">
+        <AlertCircle className="w-10 h-10 mx-auto text-rose-500" />
+        <h2 className="text-base font-bold text-slate-800">Could not load the course</h2>
+        <p className="text-xs text-slate-600">{error}</p>
+        <p className="text-2xs text-slate-500">Check that the backend is running on the configured API URL.</p>
+      </div>
+    );
+  }
+
+  const modules = [];
+  for (const t of course.topics) {
+    let m = modules.find((x) => x.number === t.module_number);
+    if (!m) modules.push((m = { number: t.module_number, title: t.module_title, topics: [] }));
+    m.topics.push(t);
+  }
+  const attempted = Object.values(mastery).filter((m) => m.total_attempts > 0);
+  const totalAttempts = attempted.reduce((n, m) => n + m.total_attempts, 0);
+  const avgEstimate = attempted.length
+    ? (attempted.reduce((n, m) => n + m.estimated_mastery, 0) / attempted.length) * 100
+    : null;
+  const activityCount = course.topics.reduce((n, t) => n + t.activity_ids.length, 0);
 
   return (
     <div className="space-y-8">
-      {/* Course Banner */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 shadow-xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-100">
-              <span>IT22301 • Semester III</span>
-              <span>•</span>
-              <span>B.Tech Information Technology</span>
-            </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Data Structures and Algorithms
-            </h1>
-            <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
-              Intelligent 1-to-1 Learning Support System. Diagnoses cognitive misconceptions in Java implementations, provides progressive scaffolding, and models skill acquisition using Bayesian Knowledge Tracing.
-            </p>
-          </div>
-
-          {profile && (
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 md:w-72 shrink-0 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-800">{profile.learner.full_name}</span>
-                <span className="font-mono text-2xs text-slate-500">{profile.learner.student_id}</span>
-              </div>
-              <ProgressBar
-                value={profile.overall_mastery_index}
-                label="Overall BKT Mastery Index"
-                showPercentage={true}
-              />
-              <p className="text-2xs text-slate-500">
-                Cognitive mastery computed across {concepts.length} syllabus learning units.
-              </p>
-            </div>
-          )}
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 shadow-xs space-y-2">
+        <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-100">
+          <BookOpen className="w-3.5 h-3.5" /><span>{course.course_id}</span>
         </div>
+        <h1 className="text-2xl font-bold text-slate-900">{course.course_name}</h1>
+        <p className="text-sm text-slate-600 max-w-2xl">
+          Pick a topic, complete the practical tasks, and review where the evidence shows gaps.
+          Mastery figures are estimates based on your attempts, not grades.
+        </p>
+        <Link to="/quiz" className="inline-block text-xs font-medium text-indigo-700 hover:text-indigo-900">Take the quick check →</Link>
       </div>
 
-      {error && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center space-x-3">
-          <AlertCircle className="w-5 h-5 shrink-0 text-rose-600" />
-          <div>
-            <p className="font-semibold">Backend Connection Notice</p>
-            <p className="text-rose-700 mt-0.5">{error}. Verify the FastAPI backend is running on port 8000.</p>
-          </div>
-        </div>
-      )}
-
-      {/* Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard title="Topics" value={course.topics.length} subtitle={`${modules.length} modules`} icon={BookOpen} />
+        <StatCard title="Activities" value={activityCount} subtitle="Practical tasks available" icon={Terminal} />
+        <StatCard title="Attempts" value={totalAttempts} subtitle={`${attempted.length} topic(s) practised`} icon={Activity} />
         <StatCard
-          title="Active Syllabus Units"
-          value={concepts.length || 10}
-          subtitle="4 Comprehensive Units"
-          icon={BookOpen}
-        />
-        <StatCard
-          title="Practice Problems"
-          value={problems.length || 3}
-          subtitle="Java DSA Exercises"
-          icon={Terminal}
-        />
-        <StatCard
-          title="Cognitive Model"
-          value="BKT Engine"
-          subtitle="p(L0), p(T), p(G), p(S)"
-          icon={Activity}
-        />
-        <StatCard
-          title="Scaffolding Tiers"
-          value="4 Levels"
-          subtitle="Concept to Code Skeleton"
+          title="Avg. estimated mastery"
+          value={avgEstimate === null ? '—' : `${avgEstimate.toFixed(0)}%`}
+          subtitle={avgEstimate === null ? 'No attempts yet' : 'Across practised topics'}
           icon={Target}
         />
       </div>
 
-      {/* Main Content: Concepts & Problems */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left Column: Syllabus Units & Concepts */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-slate-900">Curriculum Units & Knowledge State</h2>
-            <Link to="/analytics" className="text-xs font-semibold text-indigo-700 hover:text-indigo-800">
-              View Detailed Analytics
-            </Link>
-          </div>
-
-          <div className="space-y-3">
-            {concepts.map((concept) => (
-              <div
-                key={concept.id}
-                className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center space-x-2">
-                      <span className="font-mono text-2xs text-slate-500 font-semibold">{concept.code}</span>
-                      <span className="text-2xs text-slate-300">•</span>
-                      <span className="text-2xs font-medium text-slate-500">{concept.category}</span>
+      <div className="space-y-6">
+        {modules.map((m) => (
+          <section key={m.number} aria-labelledby={`mod-${m.number}`} className="space-y-3">
+            <h2 id={`mod-${m.number}`} className="text-sm font-bold text-slate-800">{m.title}</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {m.topics.map((t) => {
+                const ms = mastery[t.code];
+                const pct = ms ? ms.estimated_mastery * 100 : 0;
+                return (
+                  <div key={t.id} className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 shadow-2xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-semibold text-slate-900">{t.name}</h3>
+                        <p className="text-2xs text-slate-500 mt-0.5">{t.description}</p>
+                      </div>
+                      <Badge size="sm">{t.difficulty_level}</Badge>
                     </div>
-                    <h3 className="font-bold text-slate-900 text-sm">{concept.name}</h3>
-                    <p className="text-xs text-slate-600 line-clamp-2">{concept.description}</p>
-                  </div>
-
-                  <div className="sm:w-44 shrink-0 space-y-1.5 pt-2 sm:pt-0">
-                    <ProgressBar
-                      value={(concept.current_mastery_p || 0.2) * 100}
-                      label="BKT Mastery"
-                      showPercentage={true}
-                    />
-                    <div className="flex items-center justify-between text-2xs text-slate-500">
-                      <span>{concept.problem_count} Problem(s)</span>
-                      <span>
-                        {(concept.current_mastery_p || 0.2) >= 0.85 ? (
-                          <span className="text-emerald-700 font-semibold">Mastered</span>
-                        ) : (
-                          <span className="text-indigo-700 font-semibold">In Progress</span>
-                        )}
-                      </span>
+                    {ms && ms.total_attempts > 0 ? (
+                      <ProgressBar value={pct} label={`Estimated mastery (${ms.total_attempts} attempt${ms.total_attempts === 1 ? '' : 's'})`} />
+                    ) : (
+                      <p className="text-2xs text-slate-400">Not enough evidence yet — no attempts.</p>
+                    )}
+                    {t.prerequisite_codes.length > 0 && (
+                      <p className="text-2xs text-slate-500">Builds on: {t.prerequisite_codes.join(', ')}</p>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {t.activity_ids.length === 0 && <span className="text-2xs text-slate-400">No activities configured yet.</span>}
+                      {t.activity_ids.map((id) => (
+                        <Link
+                          key={id}
+                          to={`/workspace/${id}`}
+                          className="inline-flex items-center text-xs font-medium text-indigo-700 hover:text-indigo-900"
+                        >
+                          {problems[id]?.title || `Activity ${id}`}{problems[id] && problems[id].activity_type !== 'coding_exercise' && <span className="ml-1 text-2xs text-slate-400">(question)</span>}<ChevronRight className="w-3.5 h-3.5" />
+                        </Link>
+                      ))}
                     </div>
                   </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Right Column: Benchmark Coding Problems */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-slate-900">Benchmark Problems</h2>
-            <Badge variant="primary">{problems.length} Available</Badge>
-          </div>
-
-          <div className="space-y-3">
-            {problems.map((problem) => (
-              <div
-                key={problem.id}
-                className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-3 hover:border-slate-300 transition-colors"
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <span className="font-mono text-2xs text-slate-500">{problem.concept_code}</span>
-                    <h4 className="font-bold text-slate-900 text-sm">{problem.title}</h4>
-                  </div>
-                  <Badge variant={problem.difficulty === 'Easy' ? 'success' : 'warning'} size="sm">
-                    {problem.difficulty}
-                  </Badge>
-                </div>
-
-                <div className="pt-1 flex items-center justify-between">
-                  <span className="text-2xs text-slate-500">Java • Judge0 CE Ready</span>
-                  <Link to={`/workspace/${problem.id}`}>
-                    <Button size="sm" variant="outline" icon={ChevronRight}>
-                      Open Workspace
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-            ))}
-
-            {problems.length === 0 && !loading && (
-              <div className="p-8 text-center text-xs text-slate-400 bg-white rounded-xl border border-slate-200">
-                No problems found. Start the backend to initialize seed content.
-              </div>
-            )}
-          </div>
-        </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </div>
     </div>
   );
 }
-

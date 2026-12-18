@@ -1,6 +1,6 @@
 """
 Comprehensive Test Suite for Web and Mobile Application Development AI Tutoring Infrastructure.
-Validates Gemini client resilience, context retrieval, learner-state integration,
+Validates Ollama client resilience, context retrieval, learner-state integration,
 prompt templates, teaching guardrails, deterministic fallbacks, and API endpoints.
 """
 
@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.ai_tutor.context_retriever import ContextRetriever
-from app.ai_tutor.gemini_client import GeminiClient
+from app.ai_tutor.ollama_client import OllamaClient
 from app.ai_tutor.learner_state_bridge import LearnerStateBridge
 from app.ai_tutor.orchestrator import TutorOrchestrator
 from app.ai_tutor.prompt_templates import (
@@ -26,27 +26,27 @@ from app.ai_tutor.schemas import (
 )
 
 
-def test_gemini_client_unconfigured_state():
-    unconfigured_client = GeminiClient(api_key="")
+def test_ollama_client_unconfigured_state():
+    unconfigured_client = OllamaClient(base_url="", model_name="")
     assert not unconfigured_client.is_configured
 
 
 @pytest.mark.asyncio
-async def test_gemini_client_health_check_when_unconfigured():
-    unconfigured_client = GeminiClient(api_key="")
+async def test_ollama_client_health_check_when_unconfigured():
+    unconfigured_client = OllamaClient(base_url="", model_name="")
     health = await unconfigured_client.check_health()
     assert health["status"] == "unconfigured"
     assert not health["is_healthy"]
-    assert "deterministic fallback" in health["message"]
+    assert "fallback" in health["message"]
 
 
 @pytest.mark.asyncio
-async def test_gemini_client_generate_content_when_unconfigured():
-    unconfigured_client = GeminiClient(api_key="")
+async def test_ollama_client_generate_content_when_unconfigured():
+    unconfigured_client = OllamaClient(base_url="", model_name="")
     result = await unconfigured_client.generate_content("Explain CSS Flexbox")
     assert not result["success"]
     assert result["is_unconfigured"]
-    assert "Gemini API key is not configured" in result["error"]
+    assert "not configured" in result["error"]
 
 
 def test_context_retriever_builds_complete_context():
@@ -197,7 +197,7 @@ def test_fallback_practice_questions():
 
 @pytest.mark.asyncio
 async def test_orchestrator_scaffolded_hint_fallback():
-    unconfigured_client = GeminiClient(api_key="")
+    unconfigured_client = OllamaClient(base_url="", model_name="")
     orchestrator = TutorOrchestrator(client=unconfigured_client)
     req = HintRequest(
         student_id=1,
@@ -213,7 +213,7 @@ async def test_orchestrator_scaffolded_hint_fallback():
 
 @pytest.mark.asyncio
 async def test_orchestrator_explain_error_with_mock_llm():
-    mock_client = GeminiClient(api_key="mock_key")
+    mock_client = OllamaClient(base_url="http://127.0.0.1:9", model_name="mock")
     mock_client.generate_content = AsyncMock(
         return_value={
             "success": True,

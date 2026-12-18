@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models.activity import Activity
 from app.models.topic import Topic
-from app.schemas.problem import ProblemDetail, ProblemSummary, TestCaseItem
+from app.content.assessment_items import QUESTION_FORMATS
+from app.schemas.problem import ProblemDetail, ProblemSummary, QuestionOption, QuestionSpec, TestCaseItem
 from app.utilities.exceptions import ResourceNotFoundException
 from app.utilities.response import ApiResponse, success_response
 
@@ -53,6 +54,7 @@ def list_problems(
             slug=a.slug,
             difficulty=a.difficulty,
             is_active=a.is_active,
+            activity_type=a.activity_type,
         )
         for a in activities
     ]
@@ -70,6 +72,30 @@ def get_problem_detail(problem_id: int, db: Session = Depends(get_db)):
     topic_code = activity_obj.topic.code if activity_obj.topic else None
     language = _infer_activity_language(activity_obj, topic_code)
     starter = activity_obj.starter_template or ""
+
+    if activity_obj.activity_type in QUESTION_FORMATS:
+        spec = json.loads(activity_obj.test_cases_json or "{}")
+        return success_response(
+            data=ProblemDetail(
+                id=activity_obj.id,
+                concept_id=activity_obj.topic_id,
+                concept_code=topic_code,
+                title=activity_obj.title,
+                slug=activity_obj.slug,
+                difficulty=activity_obj.difficulty,
+                language="text",
+                description_md=activity_obj.description_md,
+                sample_test_cases=[],
+                is_active=activity_obj.is_active,
+                activity_type=activity_obj.activity_type,
+                question=QuestionSpec(
+                    format=activity_obj.activity_type,
+                    multi=bool(spec.get("multi", False)),
+                    options=[QuestionOption(id=o["id"], text=o["text"]) for o in spec.get("options", [])],
+                ),
+            ),
+            message="Question retrieved successfully",
+        )
 
     raw_test_cases = json.loads(activity_obj.test_cases_json or "[]")
     public_cases = [
@@ -97,6 +123,7 @@ def get_problem_detail(problem_id: int, db: Session = Depends(get_db)):
         starter_code_java=starter,
         sample_test_cases=public_cases,
         is_active=activity_obj.is_active,
+        activity_type=activity_obj.activity_type,
     )
 
     return success_response(data=detail, message="Activity details retrieved successfully")

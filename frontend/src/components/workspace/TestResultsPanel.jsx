@@ -28,10 +28,10 @@ export default function TestResultsPanel({
         </div>
         <div className="space-y-1">
           <p className="font-semibold text-slate-200 text-sm">
-            {submitting ? 'Submitting to Assessment Engine...' : 'Compiling & Running Java Tests...'}
+            {submitting ? 'Submitting to Assessment Engine...' : 'Checking your code...'}
           </p>
           <p className="text-2xs text-slate-500">
-            Dispatching code to sandboxed Judge0 runner with OpenJDK 17
+            Running structural validation on the server
           </p>
         </div>
       </div>
@@ -140,7 +140,7 @@ export default function TestResultsPanel({
             <div className="flex items-center space-x-2 font-semibold text-amber-300">
               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
               <span>
-                Recommended Scaffold: Tier {result.triggered_intervention.tier} ({result.triggered_intervention.strategy})
+                Recommended Scaffold: Tier {(result.triggered_intervention.recommended_tier ?? result.triggered_intervention.tier)} ({result.triggered_intervention.strategy})
               </span>
             </div>
             <p className="text-2xs text-amber-300/80 leading-relaxed pl-6">
@@ -231,7 +231,7 @@ export default function TestResultsPanel({
               </div>
             ) : (
               <div className="text-center py-6 text-slate-500 text-xs">
-                No test case outputs generated. Check the Console tab for compilation diagnostics.
+                No test case outputs generated. Check the validation messages above.
               </div>
             )}
           </div>
@@ -245,7 +245,7 @@ export default function TestResultsPanel({
               <div className="space-y-1">
                 <div className="flex items-center space-x-1.5 text-xs font-semibold text-rose-400">
                   <AlertOctagon className="w-3.5 h-3.5" />
-                  <span>Compilation Error (javac)</span>
+                  <span>Validation Error</span>
                 </div>
                 <pre className="p-3.5 rounded-lg bg-slate-950 border border-rose-500/30 text-rose-300 font-mono text-2xs overflow-x-auto whitespace-pre-wrap leading-relaxed">
                   {result.compile_error}
@@ -258,7 +258,7 @@ export default function TestResultsPanel({
               <div className="space-y-1">
                 <div className="flex items-center space-x-1.5 text-xs font-semibold text-amber-400">
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  <span>Runtime Exception (java)</span>
+                  <span>Runtime Error</span>
                 </div>
                 <pre className="p-3.5 rounded-lg bg-slate-950 border border-amber-500/30 text-amber-300 font-mono text-2xs overflow-x-auto whitespace-pre-wrap leading-relaxed">
                   {result.runtime_error}

@@ -16,6 +16,7 @@ from app.models.execution_result import ExecutionResult
 from app.models.intervention import Intervention
 from app.models.interaction_event import InteractionEvent
 from app.models.preference import Preference
+from app.models.assessment_session import AssessmentSession, DiagnosisReview
 
 __all__ = [
     "Student",
@@ -32,4 +33,6 @@ __all__ = [
     "Intervention",
     "InteractionEvent",
     "Preference",
+    "AssessmentSession",
+    "DiagnosisReview",
 ]

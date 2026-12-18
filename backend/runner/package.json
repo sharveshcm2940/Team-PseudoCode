@@ -1,0 +1,9 @@
+{
+  "name": "web-runner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Isolated JavaScript/DOM test runner for the tutoring backend (WEB_RUNNER_URL).",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "jsdom": "^26.1.0" }
+}

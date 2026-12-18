@@ -6,7 +6,7 @@ Respects active scaffolding level and never reveals complete solutions premature
 
 from typing import Optional
 from app.ai_tutor.schemas import TutorContext, TutorResponse
-from app.ai_tutor.gemini_client import gemini_client, GeminiClient
+from app.ai_tutor.ollama_client import ollama_client, OllamaClient
 from app.ai_tutor.prompt_templates import SYSTEM_TEACHING_INSTRUCTION, build_hint_prompt
 from app.ai_tutor.response_validator import ResponseValidator
 from app.core.logging import logger
@@ -18,18 +18,18 @@ class HintGenerator:
     and assigned scaffolding levels.
     """
 
-    def __init__(self, client: Optional[GeminiClient] = None):
-        self.client = client or gemini_client
+    def __init__(self, client: Optional[OllamaClient] = None):
+        self.client = client or ollama_client
 
     async def generate_hint(self, context: TutorContext) -> TutorResponse:
         """
-        Generates an adaptive hint. If Gemini is unconfigured or encounters an error,
+        Generates an adaptive hint. If Ollama is unconfigured or encounters an error,
         delivers a deterministic curriculum fallback with zero interruption.
         """
         if not self.client.is_configured:
             return ResponseValidator.get_fallback_hint(
                 scaffold_level=context.scaffold_level,
-                reason="Gemini API key is not configured on the server.",
+                reason="Ollama is not configured on the server.",
             )
 
         prompt = build_hint_prompt(context)
@@ -50,7 +50,7 @@ class HintGenerator:
                     pedagogical_strategy=strategy,
                 )
             else:
-                logger.warning(f"Gemini hint generation failed: {result.get('error')}. Using fallback.")
+                logger.warning(f"Ollama hint generation failed: {result.get('error')}. Using fallback.")
                 return ResponseValidator.get_fallback_hint(
                     scaffold_level=context.scaffold_level,
                     reason=result.get("error", "LLM generation returned empty response"),

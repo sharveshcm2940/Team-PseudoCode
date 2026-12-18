@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Terminal, BarChart2, BookOpen, Settings as SettingsIcon, RefreshCw, Cpu } from 'lucide-react';
+import { Terminal, BarChart2, BookOpen, Settings as SettingsIcon, RefreshCw, Cpu, FileText, ListChecks, Users } from 'lucide-react';
 import { healthService } from '../../services/healthService';
 
 export default function Navbar() {
@@ -21,10 +21,13 @@ export default function Navbar() {
   }, []);
 
   const navLinks = [
-    { to: '/', label: 'Curriculum & Units', icon: BookOpen },
-    { to: '/workspace/2', label: 'Valid Parentheses IDE', icon: Terminal },
-    { to: '/analytics', label: 'BKT Analytics', icon: BarChart2 },
-    { to: '/settings', label: 'Architecture & Health', icon: SettingsIcon },
+    { to: '/', label: 'Course', icon: BookOpen },
+    { to: '/workspace/1', label: 'Code Lab', icon: Terminal },
+    { to: '/quiz', label: 'Quick Check', icon: ListChecks },
+    { to: '/report', label: 'Knowledge Report', icon: FileText },
+    { to: '/faculty', label: 'Faculty', icon: Users },
+    { to: '/analytics', label: 'Progress', icon: BarChart2 },
+    { to: '/settings', label: 'System Status', icon: SettingsIcon },
   ];
 
   return (
@@ -37,9 +40,9 @@ export default function Navbar() {
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <span className="font-bold text-slate-900 tracking-tight text-base">IT22301</span>
+              <span className="font-bold text-slate-900 tracking-tight text-base">Web & Mobile</span>
               <span className="text-2xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 uppercase">
-                DSA 1-to-1 Tutor
+                1-to-1 Tutor
               </span>
             </div>
             <p className="text-2xs text-slate-500 font-medium">Undergraduate Engineering Learning Support System</p>

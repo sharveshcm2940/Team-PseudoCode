@@ -1,0 +1,74 @@
+'use strict';
+// One-shot worker: runs ONE student submission against ONE test case, prints a JSON result.
+// Started by server.js with `--permission` (no fs writes, no child processes, no workers/addons),
+// an empty environment, and a hard kill timeout. Not a substitute for container isolation in production.
+const { JSDOM } = require('jsdom');
+const Module = require('module');
+
+// Block network/process modules for anything loaded after jsdom is ready (e.g. via sandbox escapes).
+const BLOCKED = new Set(['net', 'tls', 'http', 'https', 'http2', 'dgram', 'dns', 'child_process', 'cluster', 'worker_threads', 'fs', 'fs/promises', 'vm', 'inspector', 'repl']);
+const origLoad = Module._load;
+Module._load = function (request, ...rest) {
+  if (BLOCKED.has(request.replace(/^node:/, ''))) throw new Error('module blocked in sandbox');
+  return origLoad.call(this, request, ...rest);
+};
+process.binding = () => { throw new Error('blocked'); };
+
+const DEFAULT_PAGE = `<!doctype html><html><body>
+<div id="status-banner"></div>
+<form id="signup-form"><input id="email" name="email" type="email"></form>
+<p id="email-error"></p>
+</body></html>`;
+
+function done(obj) {
+  process.stdout.write(JSON.stringify(obj));
+  process.exit(0);
+}
+
+let chunks = '';
+process.stdin.on('data', (d) => (chunks += d));
+process.stdin.on('end', () => {
+  const t0 = Date.now();
+  let req;
+  try { req = JSON.parse(chunks); } catch { return done({ status: 'Submission Rejected', is_passed: false, stderr: 'bad request', error_type: 'SUBMISSION_REJECTED' }); }
+  const { source_code = '', input = '', expected_output = '' } = req;
+  const base = { stdout: '', stderr: '', compile_output: '' };
+
+  const dom = new JSDOM(DEFAULT_PAGE, { runScripts: 'outside-only', pretendToBeVisual: false });
+  const win = dom.window;
+  delete win.XMLHttpRequest; delete win.WebSocket; delete win.fetch; delete win.EventSource;
+  const logs = [];
+  win.console.log = (...a) => logs.push(a.map(String).join(' '));
+
+  // 1) Load the student's code. A syntax error is a validation problem, not a runtime one.
+  try {
+    new Function(source_code); // syntax check only (never called)
+  } catch (e) {
+    return done({ ...base, status: 'Validation Error', is_passed: false, compile_output: `SyntaxError: ${e.message}`, stderr: `SyntaxError: ${e.message}`, error_type: 'VALIDATION_ERROR', execution_time_ms: Date.now() - t0 });
+  }
+  try {
+    win.eval(source_code);
+  } catch (e) {
+    return done({ ...base, status: 'Runtime Error', is_passed: false, stderr: `${e.name}: ${e.message}`, error_type: 'RUNTIME_ERROR', execution_time_ms: Date.now() - t0 });
+  }
+
+  // 2) Token-style checks (identifier-only input, e.g. "strict_equality") are static source checks.
+  const isToken = /^[A-Za-z_][A-Za-z0-9_]*$/.test(input.trim()) && typeof win[input.trim()] === 'undefined';
+  if (isToken) {
+    const ok = expected_output ? source_code.includes(expected_output) : true;
+    return done({ ...base, status: ok ? 'Accepted' : 'Wrong Answer', is_passed: ok, stdout: ok ? `Found '${expected_output}'` : `Missing '${expected_output}'`, error_type: ok ? null : 'WRONG_ANSWER', execution_time_ms: Date.now() - t0 });
+  }
+
+  // 3) Evaluate the test expression against the student's definitions and the default DOM.
+  let observed;
+  try {
+    const value = win.eval(input);
+    observed = typeof value === 'undefined'
+      ? win.document.body.textContent.replace(/\s+/g, ' ').trim()  // DOM tasks: compare the page text
+      : String(value);
+  } catch (e) {
+    return done({ ...base, status: 'Runtime Error', is_passed: false, stderr: `${e.name}: ${e.message}`, error_type: 'RUNTIME_ERROR', execution_time_ms: Date.now() - t0 });
+  }
+  const ok = observed === String(expected_output).trim();
+  done({ ...base, status: ok ? 'Accepted' : 'Wrong Answer', is_passed: ok, stdout: observed, error_type: ok ? null : 'WRONG_ANSWER', execution_time_ms: Date.now() - t0 });
+});

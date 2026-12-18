@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
 from app.schemas.health import HealthResponse, ServiceStatus
-from app.services.gemini_service import gemini_service
+from app.ai_tutor.ollama_client import ollama_client
 from app.services.web_execution_service import web_execution_service
 from app.utilities.response import ApiResponse, success_response
 
@@ -30,7 +30,7 @@ async def get_system_health(db: Session = Depends(get_db)):
     except Exception:
         db_ok = False
 
-    gemini_health = await gemini_service.check_health()
+    llm_health = await ollama_client.check_health()
     runner_health = await web_execution_service.check_health()
 
     health_payload = HealthResponse(
@@ -39,7 +39,7 @@ async def get_system_health(db: Session = Depends(get_db)):
         environment=settings.APP_ENV,
         database_connected=db_ok,
         services={
-            "gemini": ServiceStatus(**gemini_health),
+            "ollama": ServiceStatus(**llm_health),
             "web_runner": ServiceStatus(**runner_health),
         },
         timestamp=datetime.now(timezone.utc),

@@ -6,7 +6,7 @@ Distinguishes execution facts from diagnostic hypotheses.
 
 from typing import Optional, Dict, Any
 from app.ai_tutor.schemas import TutorContext, TutorResponse
-from app.ai_tutor.gemini_client import gemini_client, GeminiClient
+from app.ai_tutor.ollama_client import ollama_client, OllamaClient
 from app.ai_tutor.prompt_templates import SYSTEM_TEACHING_INSTRUCTION, build_error_explanation_prompt
 from app.ai_tutor.response_validator import ResponseValidator
 from app.core.logging import logger
@@ -18,8 +18,8 @@ class ErrorExplainer:
     Grounded strictly in actual execution evidence.
     """
 
-    def __init__(self, client: Optional[GeminiClient] = None):
-        self.client = client or gemini_client
+    def __init__(self, client: Optional[OllamaClient] = None):
+        self.client = client or ollama_client
 
     async def explain_error(
         self,
@@ -30,7 +30,7 @@ class ErrorExplainer:
     ) -> TutorResponse:
         """
         Explains an execution discrepancy or syntax error.
-        If Gemini is unavailable, provides a deterministic diagnostic explanation.
+        If Ollama is unavailable, provides a deterministic diagnostic explanation.
         """
         # Ensure there is actual error evidence
         has_evidence = bool(
@@ -55,7 +55,7 @@ class ErrorExplainer:
             return ResponseValidator.get_fallback_error_explanation(
                 compiler_error=compiler_error,
                 runtime_error=runtime_error,
-                reason="Gemini API key is unconfigured on the backend.",
+                reason="Ollama is not configured on the backend.",
             )
 
         prompt = build_error_explanation_prompt(
@@ -76,7 +76,7 @@ class ErrorExplainer:
             if result["success"] and result["text"]:
                 return ResponseValidator.validate_and_format_error_explanation(result["text"])
             else:
-                logger.warning(f"Gemini error explanation failed: {result.get('error')}. Using fallback.")
+                logger.warning(f"Ollama error explanation failed: {result.get('error')}. Using fallback.")
                 return ResponseValidator.get_fallback_error_explanation(
                     compiler_error=compiler_error,
                     runtime_error=runtime_error,

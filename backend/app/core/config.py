@@ -27,10 +27,6 @@ class Settings(BaseSettings):
     # Logging
     LOG_LEVEL: str = "INFO"
 
-    # External Integration: Google Gemini (LLM Tutoring)
-    GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-1.5-flash"
-
     # Local Integration: Ollama (ML Tutor Companion)
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3.2"
@@ -39,6 +35,13 @@ class Settings(BaseSettings):
     WEB_RUNNER_URL: str = ""
     WEB_RUNNER_API_KEY: str = ""
     WEB_RUNNER_TIMEOUT_SECONDS: float = 10.0
+
+    # Faculty endpoints: header X-Faculty-Key must match when set. When unset, access is allowed
+    # only in APP_ENV=development.
+    FACULTY_API_KEY: str = ""
+
+    # Server-enforced time limit for the Quick Check quiz
+    QUIZ_TIME_LIMIT_MINUTES: int = 20
 
     model_config = SettingsConfigDict(
         env_file=".env",

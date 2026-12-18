@@ -60,7 +60,7 @@ class ResponseValidator:
     def get_fallback_hint(
         cls,
         scaffold_level: int,
-        reason: str = "Gemini API unavailable",
+        reason: str = "Ollama unavailable",
     ) -> TutorResponse:
         """Supplies a deterministic Web & Mobile hint from the 6-Level Scaffolding engine."""
         level_enum = ScaffoldingLevel(min(max(scaffold_level, 0), 5))
@@ -111,7 +111,7 @@ class ResponseValidator:
         cls,
         compiler_error: Optional[str] = None,
         runtime_error: Optional[str] = None,
-        reason: str = "Gemini API unavailable",
+        reason: str = "Ollama unavailable",
     ) -> TutorResponse:
         """Deterministic Web & Mobile error explanation fallback."""
         err_msg = compiler_error or runtime_error or "Unknown validation or runtime discrepancy"
@@ -156,7 +156,7 @@ class ResponseValidator:
     def get_fallback_simplification(
         cls,
         concept_name: str,
-        reason: str = "Gemini API unavailable",
+        reason: str = "Ollama unavailable",
     ) -> TutorResponse:
         """Deterministic Web & Mobile concept simplification fallback."""
         content = (
@@ -232,7 +232,7 @@ class ResponseValidator:
     def get_fallback_practice_questions(
         cls,
         target_concept: str,
-        reason: str = "Gemini API unavailable",
+        reason: str = "Ollama unavailable",
     ) -> PracticeQuestionResponse:
         """Deterministic Web & Mobile practice question fallback."""
         items = [

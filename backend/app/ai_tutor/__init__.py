@@ -1,6 +1,6 @@
 """
 AI Tutoring Subsystem for Web and Mobile Application Development.
-Decoupled, Socratic, evidence-grounded tutoring using Google Gemini API with deterministic fallbacks.
+Decoupled, Socratic, evidence-grounded tutoring using a local Ollama model with deterministic fallbacks.
 """
 
 from app.ai_tutor.schemas import (
@@ -15,7 +15,7 @@ from app.ai_tutor.schemas import (
     PracticeQuestionItem,
     PracticeOption,
 )
-from app.ai_tutor.gemini_client import GeminiClient, gemini_client
+from app.ai_tutor.ollama_client import OllamaClient, ollama_client
 from app.ai_tutor.prompt_templates import (
     SYSTEM_TEACHING_INSTRUCTION,
     build_hint_prompt,
@@ -44,9 +44,9 @@ __all__ = [
     "PracticeQuestionResponse",
     "PracticeQuestionItem",
     "PracticeOption",
-    # 1. Gemini API Service
-    "GeminiClient",
-    "gemini_client",
+    # 1. Ollama LLM client
+    "OllamaClient",
+    "ollama_client",
     # 2. Tutor Orchestration Service
     "TutorOrchestrator",
     "tutor_orchestrator",
