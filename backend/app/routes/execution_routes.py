@@ -22,6 +22,7 @@ from app.models.assessment_session import SubmissionVersion
 from app.models.attempt import Attempt
 from app.models.code_submission import CodeSubmission
 from app.models.execution_result import ExecutionResult
+from app.models.intervention import Intervention
 from app.schemas.submission import (
     CodeSubmissionRequest,
     ExecutionResultResponse,
@@ -215,22 +216,61 @@ async def submit_code(
     passed_count = eval_data["passed_count"]
     total_cases = eval_data["total_cases"]
 
-    # 1. Persist Attempt
+    # 1. Detect whether hints/scaffolding were used on this activity since the last correct attempt
+    def _aware(dt: Optional[datetime]) -> Optional[datetime]:
+        if dt is None:
+            return None
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+    prior_attempts_count = (
+        db.query(Attempt)
+        .filter(Attempt.student_id == payload.learner_id, Attempt.activity_id == payload.problem_id)
+        .count()
+    )
+    last_correct = (
+        db.query(Attempt)
+        .filter(
+            Attempt.student_id == payload.learner_id,
+            Attempt.activity_id == payload.problem_id,
+            Attempt.is_correct == True,  # noqa: E712
+        )
+        .order_by(Attempt.completed_at.desc(), Attempt.id.desc())
+        .first()
+    )
+    prior_interventions = (
+        db.query(Intervention)
+        .filter(
+            Intervention.student_id == payload.learner_id,
+            Intervention.activity_id == payload.problem_id,
+        )
+        .all()
+    )
+    cutoff = _aware(last_correct.completed_at) if last_correct else None
+    if cutoff is not None:
+        prior_interventions = [
+            inv for inv in prior_interventions
+            if (_aware(inv.created_at) or cutoff) > cutoff
+        ]
+    scaffolding_level_accessed = max((inv.scaffolding_tier for inv in prior_interventions), default=0)
+    was_assisted = scaffolding_level_accessed > 0 or bool(prior_interventions)
+
+    # 2. Persist Attempt
     score = 100.0 if all_passed else ((passed_count / total_cases * 100.0) if total_cases else 0.0)
     attempt_obj = Attempt(
         student_id=payload.learner_id,
         activity_id=payload.problem_id,
+        attempt_number=prior_attempts_count + 1,
         is_correct=all_passed,
         score=round(score, 1),
-        was_assisted=False,
-        scaffolding_level_accessed=0,
+        was_assisted=was_assisted,
+        scaffolding_level_accessed=scaffolding_level_accessed,
         started_at=datetime.now(timezone.utc),
         completed_at=datetime.now(timezone.utc),
     )
     db.add(attempt_obj)
     db.flush()
 
-    # 2. Persist CodeSubmission
+    # 3. Persist CodeSubmission
     code_sub = CodeSubmission(
         attempt_id=attempt_obj.id,
         student_id=payload.learner_id,
@@ -244,7 +284,7 @@ async def submit_code(
     grader = {"html": "static_html", "css": "static_css"}.get(payload.language.lower(), f"runner_{payload.language.lower()}")
     db.add(SubmissionVersion(code_submission_id=code_sub.id, tests_sha256=hashlib.sha256((activity_obj.test_cases_json or "").encode()).hexdigest(), grader=grader))
 
-    # 3. Persist ExecutionResult
+    # 4. Persist ExecutionResult
     exec_record = ExecutionResult(
         code_submission_id=code_sub.id,
         status=status_str,
@@ -259,17 +299,17 @@ async def submit_code(
     )
     db.add(exec_record)
 
-    # 4. Update Fine-Grained Concept Skill State (BKT Engine backed by ml_models.bkt)
+    # 5. Update Fine-Grained Concept Skill State (BKT Engine backed by ml_models.bkt)
     updated_state = learner_skill_state.record_attempt_outcome(
         db,
         student_id=payload.learner_id,
         topic_id=activity_obj.topic_id,
         is_correct=all_passed,
-        was_assisted=False,
+        was_assisted=was_assisted,
         evidence_type="practical",
     )
 
-    # 5. Diagnostic Misconception, ML Diagnostic Inference, and Adaptive Intervention
+    # 6. Diagnostic Misconception, Historical ML Diagnostic Inference, and Adaptive Intervention
     raw_diagnosed: List[Dict[str, Any]] = []
     recommended_intervention = None
 
@@ -287,27 +327,77 @@ async def submit_code(
             misconceptions=raw_diagnosed,
         )
 
-    concept_code = activity_obj.topic.code if activity_obj.topic else "html_forms"
-    allow_unknown = not COURSE_TAXONOMY.is_valid(concept_code)
-    ml_event = evidence_event_from_backend_attempt(
-        attempt={
-            "id": attempt_obj.id,
-            "student_id": payload.learner_id,
-            "activity_id": payload.problem_id,
-            "attempt_number": updated_state.total_attempts,
-            "is_correct": all_passed,
-            "score": round(score, 1),
-            "was_assisted": False,
-            "scaffolding_level_accessed": 0,
-        },
-        concept_id=concept_code,
-        error_codes=[d["rule_code"] for d in raw_diagnosed],
-        error_categories=[d["category"] for d in raw_diagnosed if d.get("category")],
-        execution_result={"tests_passed": passed_count, "total_tests": total_cases},
+    # Gather historical attempts for this learner (bounded to latest 100, chronological order)
+    history_attempts = (
+        db.query(Attempt)
+        .filter(Attempt.student_id == payload.learner_id, Attempt.activity_id.isnot(None))
+        .order_by(Attempt.completed_at.desc(), Attempt.id.desc())
+        .limit(100)
+        .all()
     )
+    history_attempts.reverse()
+    hist_activity_ids = {a.activity_id for a in history_attempts if a.activity_id is not None}
+    hist_activities = {
+        a.id: a for a in db.query(Activity).filter(Activity.id.in_(hist_activity_ids)).all()
+    } if hist_activity_ids else {}
+    hist_failed_ids = [a.id for a in history_attempts if not a.is_correct and a.id != attempt_obj.id]
+    hist_subs_by_attempt: Dict[int, CodeSubmission] = {}
+    if hist_failed_ids:
+        for sub in db.query(CodeSubmission).filter(CodeSubmission.attempt_id.in_(hist_failed_ids)).all():
+            hist_subs_by_attempt[sub.attempt_id] = sub
+
+    ml_events = []
+    allow_unknown = False
+    for att in history_attempts:
+        act = hist_activities.get(att.activity_id)
+        if not act:
+            continue
+        c_code = act.topic.code if act.topic else "html_forms"
+        if not COURSE_TAXONOMY.is_valid(c_code):
+            allow_unknown = True
+
+        err_codes: List[str] = []
+        err_cats: List[str] = []
+        exec_summary: Optional[Dict[str, Any]] = None
+        if att.id == attempt_obj.id:
+            err_codes = [d["rule_code"] for d in raw_diagnosed]
+            err_cats = [d["category"] for d in raw_diagnosed if d.get("category")]
+            exec_summary = {"tests_passed": passed_count, "total_tests": total_cases}
+        elif not att.is_correct and att.id in hist_subs_by_attempt:
+            sub = hist_subs_by_attempt[att.id]
+            ex = sub.execution_results[0] if sub.execution_results else None
+            diag = diagnostic_engine.diagnose(
+                code=sub.source_code,
+                compiler_error=(ex.compiler_output if ex else "") or "",
+                runtime_error=(ex.stderr if ex else "") or "",
+            )
+            err_codes = [d["rule_code"] for d in diag]
+            err_cats = [d["category"] for d in diag if d.get("category")]
+            if ex:
+                exec_summary = {"tests_passed": ex.tests_passed, "total_tests": ex.total_tests}
+
+        ml_events.append(
+            evidence_event_from_backend_attempt(
+                attempt={
+                    "id": att.id,
+                    "student_id": att.student_id,
+                    "activity_id": att.activity_id,
+                    "attempt_number": att.attempt_number,
+                    "is_correct": att.is_correct,
+                    "score": att.score,
+                    "was_assisted": att.was_assisted,
+                    "scaffolding_level_accessed": att.scaffolding_level_accessed,
+                },
+                concept_id=c_code,
+                error_codes=err_codes,
+                error_categories=err_cats,
+                execution_result=exec_summary,
+            )
+        )
+
     ml_diags = diagnostic_inference_engine.diagnose_from_events(
         student_id=payload.learner_id,
-        events=[ml_event],
+        events=ml_events,
         allow_unknown_concepts=allow_unknown,
     )
     priorities = learning_priority_planner.recommend_priorities(ml_diags.values())

@@ -23,10 +23,28 @@ const DEFAULT_PAGE = `<!doctype html><html><body>
 // SQL tasks: `input` is the seed script (CREATE/INSERT), `source_code` the student's single SELECT.
 // Rows are rendered as cells joined by '|' and rows joined by newlines. If the query has no ORDER BY
 // the row order is ignored.
+function sanitizeSqlForCheck(sql) {
+  return sql
+    // Replace comments with spaces
+    .replace(/--[^\n]*/g, ' ')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    // Replace string literals and quoted identifiers so words like 'deleted' or "update" don't false-positive
+    .replace(/'(?:''|[^'])*'/g, ' ')
+    .replace(/"(?:""|[^"])*"/g, ' ')
+    .replace(/`(?:``|[^`])*`/g, ' ')
+    .replace(/\[[^\]]*\]/g, ' ');
+}
+
 function runSql({ source_code, input, expected_output }, base, t0) {
   const q = String(source_code).trim().replace(/;\s*$/, '');
+  const sanitized = sanitizeSqlForCheck(q).trim();
   const fail = (status, msg, type) => done({ ...base, status, is_passed: false, compile_output: type === 'VALIDATION_ERROR' ? msg : '', stderr: msg, error_type: type, execution_time_ms: Date.now() - t0 });
-  if (!/^(select|with)\b/i.test(q) || q.includes(';') || /\b(attach|detach|pragma|load_extension|vacuum|insert|update|delete|drop|create|alter|replace)\b/i.test(q)) {
+  if (
+    !/^(select|with)\b/i.test(sanitized) ||
+    sanitized.includes(';') ||
+    /\b(attach|detach|pragma|load_extension|vacuum|insert|update|delete|drop|create|alter)\b/i.test(sanitized) ||
+    /\breplace\s+into\b/i.test(sanitized)
+  ) {
     return fail('Validation Error', 'Write a single read-only SELECT statement (no ;, PRAGMA, ATTACH or data changes).', 'VALIDATION_ERROR');
   }
   let rows;

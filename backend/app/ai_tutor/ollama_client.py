@@ -21,11 +21,11 @@ class OllamaClient:
         self,
         base_url: Optional[str] = None,
         model_name: Optional[str] = None,
-        timeout_seconds: float = 30.0,
+        timeout_seconds: Optional[float] = None,
     ):
         self.base_url = (base_url if base_url is not None else settings.OLLAMA_BASE_URL).rstrip("/")
         self.model_name = model_name if model_name is not None else settings.OLLAMA_MODEL
-        self.timeout_seconds = timeout_seconds
+        self.timeout_seconds = timeout_seconds if timeout_seconds is not None else settings.OLLAMA_TIMEOUT_SECONDS
 
     @property
     def is_configured(self) -> bool:

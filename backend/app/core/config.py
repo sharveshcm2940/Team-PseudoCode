@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     # Local Integration: Ollama (ML Tutor Companion)
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3.2"
+    OLLAMA_TIMEOUT_SECONDS: float = 60.0
 
     # External Integration: Optional Isolated Web/JS Runner
     WEB_RUNNER_URL: str = ""

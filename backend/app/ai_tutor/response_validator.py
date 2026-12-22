@@ -194,24 +194,38 @@ class ResponseValidator:
 
         try:
             raw_data = json.loads(cleaned)
-            if isinstance(raw_data, dict) and "questions" in raw_data:
-                raw_data = raw_data["questions"]
+            if isinstance(raw_data, dict):
+                if isinstance(raw_data.get("questions"), list):
+                    raw_data = raw_data["questions"]
+                elif isinstance(raw_data.get("items"), list):
+                    raw_data = raw_data["items"]
+                elif "prompt" in raw_data and isinstance(raw_data.get("options"), list):
+                    # Ollama's `format: "json"` mode frequently returns a single JSON object.
+                    raw_data = [raw_data]
 
-            if not isinstance(raw_data, list):
-                raise ValueError("Expected a list of questions")
+            if not isinstance(raw_data, list) or not raw_data:
+                raise ValueError("Expected a non-empty list of questions")
 
             questions: List[PracticeQuestionItem] = []
-            for item in raw_data:
-                opts = [PracticeOption(id=o["id"], text=o["text"]) for o in item.get("options", [])]
+            for idx, item in enumerate(raw_data, start=1):
+                if not isinstance(item, dict):
+                    raise ValueError("Each question must be a JSON object")
+                opts = [
+                    PracticeOption(id=str(o["id"]), text=str(o["text"]))
+                    for o in item.get("options", [])
+                    if isinstance(o, dict) and "id" in o and "text" in o
+                ]
+                if not opts:
+                    raise ValueError("Question is missing valid options")
                 questions.append(
                     PracticeQuestionItem(
-                        question_id=item.get("question_id", f"PQ-{target_concept[:3].upper()}-01"),
-                        prompt=item.get("prompt", "Analyze the Web & Mobile code snippet:"),
+                        question_id=str(item.get("question_id") or f"PQ-{target_concept[:3].upper()}-{idx:02d}"),
+                        prompt=str(item.get("prompt", "Analyze the Web & Mobile code snippet:")),
                         options=opts,
-                        correct_option_id=item.get("correct_option_id", "A"),
-                        explanation=item.get("explanation", "Correct based on Web standards."),
-                        target_skill=item.get("target_skill", target_concept),
-                        difficulty=item.get("difficulty", "Intermediate"),
+                        correct_option_id=str(item.get("correct_option_id", opts[0].id)),
+                        explanation=str(item.get("explanation", "Correct based on Web standards.")),
+                        target_skill=str(item.get("target_skill", target_concept)),
+                        difficulty=str(item.get("difficulty", "Intermediate")),
                         sample_code_snippet=item.get("sample_code_snippet"),
                     )
                 )

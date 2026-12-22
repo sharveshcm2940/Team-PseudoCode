@@ -22,6 +22,7 @@ export default function QuizPage() {
   const [index, setIndex] = useState(0);
   const [detail, setDetail] = useState(null);
   const [results, setResults] = useState({});
+  const [baseCorrect, setBaseCorrect] = useState(0);
   const [answered, setAnswered] = useState(false);
   const [timeUp, setTimeUp] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -49,6 +50,7 @@ export default function QuizPage() {
       const done = new Set(s.answered_activity_ids);
       setItems((all) => [...all.filter((p) => done.has(p.id)), ...all.filter((p) => !done.has(p.id))]);
       setIndex(done.size);
+      setBaseCorrect(s.correct_count || 0);
       setResults({});
       if (s.finished) setTimeUp(true);
     } catch (e) {
@@ -145,7 +147,7 @@ export default function QuizPage() {
   }
 
   const finished = timeUp || index >= items.length;
-  const correct = Object.values(results).filter(Boolean).length;
+  const correct = baseCorrect + Object.values(results).filter(Boolean).length;
   const answeredCount = Math.min(index, items.length);
   const currentNumber = finished ? answeredCount : index + 1;
   const pct = (currentNumber / items.length) * 100;

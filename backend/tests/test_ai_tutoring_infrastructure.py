@@ -314,3 +314,137 @@ def test_api_tutoring_diagnose_endpoint(client):
     assert data["success"] is True
     codes = [m["rule_code"] for m in data["data"]["misconceptions_detected"]]
     assert "HTML_MISSING_ALT" in codes
+
+
+def test_ollama_client_uses_configured_timeout():
+    from app.core.config import settings
+
+    c = OllamaClient()
+    assert c.timeout_seconds == settings.OLLAMA_TIMEOUT_SECONDS
+    assert c.timeout_seconds >= 60.0
+
+
+def test_response_validator_practice_question_ollama_object_formats():
+    single_obj = """{
+      "question_id": "PQ-SINGLE",
+      "prompt": "Which property aligns items along the cross axis in Flexbox?",
+      "options": [{"id": "A", "text": "align-items"}, {"id": "B", "text": "justify-content"}],
+      "correct_option_id": "A",
+      "explanation": "align-items aligns along the cross axis.",
+      "target_skill": "css_flexbox",
+      "difficulty": "Beginner"
+    }"""
+    res_single = ResponseValidator.validate_and_format_practice_questions(single_obj, "css_flexbox")
+    assert not res_single.is_fallback
+    assert len(res_single.questions) == 1
+    assert res_single.questions[0].correct_option_id == "A"
+
+    wrapped_obj = """{"questions": [{
+      "prompt": "Why use textContent instead of innerHTML for user input?",
+      "options": [{"id": "A", "text": "Prevents XSS"}, {"id": "B", "text": "Faster SQL"}],
+      "correct_option_id": "A"
+    }]}"""
+    res_wrapped = ResponseValidator.validate_and_format_practice_questions(wrapped_obj, "dom_manipulation")
+    assert not res_wrapped.is_fallback
+    assert len(res_wrapped.questions) == 1
+
+    empty_list = "[]"
+    res_empty = ResponseValidator.validate_and_format_practice_questions(empty_list, "html_forms")
+    assert res_empty.is_fallback
+
+
+def test_learner_state_bridge_misconceptions_are_db_backed_and_scoped(db_session):
+    from app.content.seed_data import seed_initial_content
+    from app.models.attempt import Attempt
+    from app.models.code_submission import CodeSubmission
+    from app.models.student import Student
+
+    seed_initial_content(db_session)
+    s1 = Student(external_id="BR001", full_name="Student One", email="br1@example.com", is_active=True)
+    s2 = Student(external_id="BR002", full_name="Student Two", email="br2@example.com", is_active=True)
+    db_session.add_all([s1, s2])
+    db_session.flush()
+
+    # Two failed attempts across two distinct activities for s1 with the same bug (<img without alt)
+    for act_id in (1, 2):
+        att = Attempt(student_id=s1.id, activity_id=act_id, is_correct=False, score=0.0)
+        db_session.add(att)
+        db_session.flush()
+        db_session.add(
+            CodeSubmission(
+                attempt_id=att.id,
+                student_id=s1.id,
+                activity_id=act_id,
+                source_code="<img src='a.png'>",
+                language="html",
+            )
+        )
+    db_session.commit()
+
+    bridge = LearnerStateBridge()
+    p1 = bridge.get_learner_cognitive_profile(db=db_session, student_id=s1.id)
+    p2 = bridge.get_learner_cognitive_profile(db=db_session, student_id=s2.id)
+    p_none = bridge.get_learner_cognitive_profile(db=None, student_id=s1.id)
+
+    assert len(p1["confirmed_misconceptions"]) == 1
+    assert p2["confirmed_misconceptions"] == []
+    assert p2["candidate_misconceptions"] == []
+    assert p_none["confirmed_misconceptions"] == []
+
+
+def test_submit_tracks_prior_hint_assistance_and_historical_diagnostics(client, db_session):
+    from app.content.seed_data import seed_initial_content
+    from app.models.activity import Activity
+    from app.models.attempt import Attempt
+    from app.models.intervention import Intervention
+    from app.models.learner_skill_state import LearnerSkillState
+    from app.models.student import Student
+
+    seed_initial_content(db_session)
+    act1 = db_session.query(Activity).filter(Activity.id == 1).first()
+    st = Student(external_id="AS001", full_name="Assisted Learner", email="as1@example.com", is_active=True)
+    db_session.add(st)
+    db_session.commit()
+
+    # 1. Two failed submissions on activity 1 -> historical ML diagnostics should reflect >= 2 evidence
+    bad_html = "<form><input id='email' type='email'></form>"
+    r1 = client.post("/api/v1/execution/submit", json={"learner_id": st.id, "problem_id": 1, "code": bad_html, "language": "html"})
+    r2 = client.post("/api/v1/execution/submit", json={"learner_id": st.id, "problem_id": 1, "code": bad_html, "language": "html"})
+    assert r1.status_code == 200 and r2.status_code == 200
+    diag_items = r2.json()["data"]["ml_diagnostics"]["concept_diagnostics"]
+    html_forms_diag = next(d for d in diag_items if d["concept_id"] == "html_forms")
+    assert html_forms_diag["evidence_count"] >= 2
+
+    # 2. Student requests a Tier 3 hint before passing activity 1
+    db_session.add(
+        Intervention(
+            student_id=st.id,
+            topic_id=act1.topic_id,
+            activity_id=1,
+            intervention_type="blueprint",
+            scaffolding_tier=3,
+            trigger_reason="student_requested",
+            hint_content="Use label + name",
+            is_llm_generated=False,
+        )
+    )
+    db_session.commit()
+
+    good_html = "<form action='/register' method='post'><label for='email'>Email</label><input id='email' name='email' type='email' required><button type='submit'>Register</button></form>"
+    r3 = client.post("/api/v1/execution/submit", json={"learner_id": st.id, "problem_id": 1, "code": good_html, "language": "html"})
+    assert r3.status_code == 200
+    assert r3.json()["data"]["is_passed"] is True
+
+    latest = (
+        db_session.query(Attempt)
+        .filter(Attempt.student_id == st.id, Attempt.activity_id == 1)
+        .order_by(Attempt.id.desc())
+        .first()
+    )
+    assert latest.was_assisted is True
+    assert latest.scaffolding_level_accessed == 3
+    assert latest.attempt_number == 3
+
+    skill = db_session.query(LearnerSkillState).filter(LearnerSkillState.student_id == st.id, LearnerSkillState.topic_id == act1.topic_id).first()
+    assert skill.assisted_success_count == 1
+    assert skill.independent_success_count == 0

@@ -172,25 +172,27 @@ STUDENT PROFICIENCY: {context.mastery_level_label}
 CONFIRMED MISCONCEPTIONS TO TARGET: {', '.join(context.confirmed_misconceptions) or 'Common Web/Mobile development slips'}
 
 Generate exactly {count} multiple-choice question(s) formatted as strict JSON matching this schema:
-[
-  {{
-    "question_id": "PQ-WEB-01",
-    "prompt": "Clear problem statement describing an HTML, CSS, JavaScript, DOM, Event, or Form Validation scenario.",
-    "sample_code_snippet": "Optional 2-6 lines of HTML/CSS/JS code, or null",
-    "options": [
-      {{"id": "A", "text": "First option"}},
-      {{"id": "B", "text": "Second option"}},
-      {{"id": "C", "text": "Third option"}},
-      {{"id": "D", "text": "Fourth option"}}
-    ],
-    "correct_option_id": "B",
-    "explanation": "Detailed explanation of why B is correct and why the other options represent common misconceptions.",
-    "target_skill": "{target_concept}",
-    "difficulty": "{difficulty}"
-  }}
-]
+{{
+  "questions": [
+    {{
+      "question_id": "PQ-WEB-01",
+      "prompt": "Clear problem statement describing an HTML, CSS, JavaScript, DOM, Event, or Form Validation scenario.",
+      "sample_code_snippet": "Optional 2-6 lines of HTML/CSS/JS code, or null",
+      "options": [
+        {{"id": "A", "text": "First option"}},
+        {{"id": "B", "text": "Second option"}},
+        {{"id": "C", "text": "Third option"}},
+        {{"id": "D", "text": "Fourth option"}}
+      ],
+      "correct_option_id": "B",
+      "explanation": "Detailed explanation of why B is correct and why the other options represent common misconceptions.",
+      "target_skill": "{target_concept}",
+      "difficulty": "{difficulty}"
+    }}
+  ]
+}}
 
 RULES:
-- Return ONLY valid JSON array. No markdown fences, no explanatory preamble.
+- Return ONLY a valid JSON object with the top-level "questions" array. No markdown fences, no explanatory preamble.
 - Options must be plausible and target real Web/Mobile development misconceptions.
 """.strip()
