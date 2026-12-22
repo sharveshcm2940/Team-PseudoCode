@@ -1,0 +1,234 @@
+@import "tailwindcss";
+@import "@fontsource/bricolage-grotesque/600.css";
+@import "@fontsource/bricolage-grotesque/700.css";
+@import "@fontsource/instrument-sans/400.css";
+@import "@fontsource/instrument-sans/500.css";
+@import "@fontsource/instrument-sans/600.css";
+@import "@fontsource/caveat/600.css";
+@import "@fontsource-variable/jetbrains-mono";
+@import "./styles/tokens.css";
+
+@theme inline {
+  --font-heading: var(--font-heading);
+  --font-sans: var(--font-body);
+  --font-hand: var(--font-hand);
+  --font-mono: var(--font-mono);
+
+  --color-paper: var(--color-paper);
+  --color-paper-card: var(--color-paper-card);
+  --color-paper-muted: var(--color-paper-muted);
+  --color-hairline: var(--color-border-hairline);
+  --color-ink: var(--color-ink);
+  --color-ink-muted: var(--color-ink-muted);
+
+  --color-highlighter: var(--color-highlighter);
+  --color-pen-red: var(--color-pen-red);
+  --color-pen-red-text: var(--color-pen-red-text);
+  --color-pen-red-tint: var(--color-pen-red-tint);
+  --color-margin-green: var(--color-margin-green);
+  --color-margin-green-text: var(--color-margin-green-text);
+  --color-margin-green-tint: var(--color-margin-green-tint);
+  --color-sky-blue: var(--color-sky-blue);
+  --color-sky-blue-tint: var(--color-sky-blue-tint);
+
+  --color-editor-bg: var(--color-editor-bg);
+  --color-editor-bar: var(--color-editor-bar);
+  --color-editor-border: var(--color-editor-border);
+  --color-editor-ink: var(--color-editor-ink);
+  --color-editor-muted: var(--color-editor-muted);
+}
+
+@layer base {
+  html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--color-ink);
+    background-color: var(--color-paper);
+    background-image: radial-gradient(var(--color-dot-grid) 1px, transparent 1px);
+    background-size: 20px 20px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, .font-heading {
+    font-family: var(--font-heading);
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
+  }
+
+  .font-hand {
+    font-family: var(--font-hand);
+  }
+
+  /* Global accessible sky-blue focus ring */
+  :focus-visible {
+    outline: 2px solid var(--color-sky-blue);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  input:not([type=checkbox]):not([type=radio]),
+  select,
+  textarea {
+    background-color: var(--color-paper-card);
+    color: var(--color-ink);
+    border: 1.5px solid var(--color-ink);
+    border-radius: var(--radius-card);
+    font-family: var(--font-body);
+    transition: border-color var(--duration-fast) var(--ease-campus),
+      background-color var(--duration-fast) var(--ease-campus);
+  }
+
+  input:not([type=checkbox]):not([type=radio]):focus,
+  select:focus,
+  textarea:focus {
+    outline: 2px solid var(--color-sky-blue);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-highlighter);
+    color: var(--color-ink);
+  }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--color-paper); }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-border-hairline);
+    border-radius: 4px;
+    border: 2px solid var(--color-paper);
+  }
+  ::-webkit-scrollbar-thumb:hover { background: var(--color-ink-muted); }
+}
+
+@layer components {
+  .paper-slip {
+    background-color: var(--color-paper-card);
+    border: 1.5px solid var(--color-ink);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-slip);
+  }
+
+  .paper-slip-muted {
+    background-color: var(--color-paper-muted);
+    border: 1.5px solid var(--color-ink);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-slip-sm);
+  }
+
+  .stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 7px;
+    border: 1.5px solid currentColor;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+
+  .stamp-tilt-left { transform: rotate(-1.5deg); }
+  .stamp-tilt-right { transform: rotate(1.5deg); }
+}
+
+@layer utilities {
+  .page-enter {
+    animation: campus-page-enter var(--duration-normal) var(--ease-campus) both;
+  }
+
+  .pen-tick-path {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    animation: pen-tick-draw var(--duration-fast) var(--ease-campus) forwards;
+  }
+
+  .campus-skeleton {
+    background-color: var(--color-paper-muted);
+    border: 1.5px solid var(--color-border-hairline);
+    border-radius: var(--radius-card);
+  }
+
+  .ink-rule-b { border-bottom: 1.5px solid var(--color-ink); }
+  .ink-rule-t { border-top: 1.5px solid var(--color-ink); }
+  .hairline-b { border-bottom: 1px solid var(--color-border-hairline); }
+  .hairline-t { border-top: 1px solid var(--color-border-hairline); }
+}
+
+@keyframes campus-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pen-tick-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .pen-tick-path {
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+@media print {
+  header,
+  footer,
+  nav,
+  .print-hide {
+    display: none !important;
+  }
+
+  body {
+    background: var(--color-editor-white) !important;
+    background-image: none !important;
+    color: var(--color-ink) !important;
+    font-size: 11pt;
+  }
+
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .paper-slip,
+  .paper-slip-muted {
+    box-shadow: none !important;
+    background: var(--color-editor-white) !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .stamp {
+    transform: none !important;
+  }
+
+  details {
+    display: block;
+  }
+}

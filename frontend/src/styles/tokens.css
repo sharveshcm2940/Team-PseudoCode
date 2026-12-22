@@ -1,0 +1,53 @@
+/* ==========================================================================
+   Tandem — "Campus Notebook" Design Tokens (Single Source of Truth)
+   No hardcoded hex values anywhere inside React components.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Core Paper & Ink */
+  --color-paper: #F4EFE6;
+  --color-paper-card: #FBF8F3;
+  --color-paper-muted: #EAE3D5;
+  --color-border-hairline: #CFC7B8;
+  --color-ink: #1E2A44;
+  --color-ink-muted: #4D5972;
+  --color-shadow-ink: rgba(30, 42, 68, 0.12);
+  --color-dot-grid: rgba(30, 42, 68, 0.08);
+
+  /* Highlighter & Pens */
+  --color-highlighter: #FFD23F;
+  --color-pen-red: #E5484D;
+  --color-pen-red-text: #B8292F;
+  --color-pen-red-tint: #FDECEC;
+  --color-margin-green: #2F9E6E;
+  --color-margin-green-text: #1E7550;
+  --color-margin-green-tint: #E8F5EE;
+  --color-sky-blue: #3A6EA5;
+  --color-sky-blue-tint: #EAF1F8;
+
+  /* Code Editor Surface (centralized here — ink-navy warm dark theme) */
+  --color-editor-bg: #1E2230;
+  --color-editor-bar: #171A26;
+  --color-editor-border: #323952;
+  --color-editor-ink: #F4EFE6;
+  --color-editor-muted: #9BA7C0;
+  --color-editor-white: #FFFFFF;
+
+  /* Radii & Hard Offset Shadows */
+  --radius-card: 6px;
+  --shadow-slip: 4px 4px 0 var(--color-shadow-ink);
+  --shadow-slip-sm: 2px 2px 0 var(--color-shadow-ink);
+
+  /* Motion */
+  --duration-fast: 160ms;
+  --duration-normal: 220ms;
+  --ease-campus: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* Typography */
+  --font-heading: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-body: 'Instrument Sans', system-ui, sans-serif;
+  --font-hand: 'Caveat', cursive;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
